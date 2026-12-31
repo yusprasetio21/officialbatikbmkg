@@ -166,6 +166,7 @@
   let sheetMode = "preview"; // "preview" | "edit"
   let activeView = "dash";
   let activeProdFilter = ""; // filter drill-down dari grafik Penjualan per Produk
+  let activeBonusOnly = false; // filter hanya pesanan yang mendapat bonus
 
   const STATUS_ORDER = [
     "Menunggu Pembayaran", "Bukti Terkirim", "Diproses (Packing)", "Dikirim", "Selesai", "Batal"
@@ -211,22 +212,41 @@
     return { lat: pakaiKoord ? lat : null, lon: pakaiKoord ? lon : null, kota };
   }
 
+  function parseBonusPerProduk(str) {
+    const out = {};
+    String(str || "").split(",").forEach((part) => {
+      const m = part.trim().match(/^(?:\d+\.\s*)?(.+?)\s+(\d+)\s*(?:pcs)?\s*\(\+(\d+)\s*bonus\)/i);
+      if (m) {
+        const nama = m[1].trim().toUpperCase();
+        out[nama] = (out[nama] || 0) + parseInt(m[3], 10);
+      }
+    });
+    return out;
+  }
+
   function hitungStat(list) {
     const aktifList = list.filter((r) => r.status !== "Batal");
     const perProduk = {};
-    let totalPcs = 0, totalBonus = 0, totalSemua = 0, totalLunas = 0;
+    const bonusPerProduk = {};
+    let totalPcs = 0, totalBonus = 0, bonusOrders = 0, totalSemua = 0, totalLunas = 0;
     const perKota = {};
 
     aktifList.forEach((r) => {
       const uk = parseDetail(r.detail || r.ukuran);
+      const bk = parseBonusPerProduk(r.detail || r.ukuran);
       let pcs = 0;
       Object.keys(uk).forEach((k) => {
         perProduk[k] = (perProduk[k] || 0) + uk[k];
         pcs += uk[k];
       });
+      Object.keys(bk).forEach((k) => {
+        bonusPerProduk[k] = (bonusPerProduk[k] || 0) + bk[k];
+      });
       if (!pcs) pcs = Number(r.pcs) || 0;
+      const bQty = Number(r.bonus) || 0;
       totalPcs += Number(r.pcs) || pcs;
-      totalBonus += Number(r.bonus) || 0;
+      totalBonus += bQty;
+      if (bQty > 0) bonusOrders++;
       totalSemua += Number(r.total) || 0;
 
       if (STATUS_LUNAS.indexOf(r.status) >= 0) totalLunas += Number(r.total) || 0;
@@ -242,13 +262,18 @@
       }
     });
 
-    return { perProduk, perKota, totalPcs, totalBonus, totalSemua, totalLunas, jumlah: aktifList.length };
+    return { perProduk, bonusPerProduk, perKota, totalPcs, totalBonus, bonusOrders, totalSemua, totalLunas, jumlah: aktifList.length };
   }
 
   function renderDashboard() {
     const st = hitungStat(rows);
     $("stPcs").textContent = st.totalPcs.toLocaleString("id-ID");
-    $("stPcsSub").textContent = "pcs terjual" + (st.totalBonus ? " (+" + st.totalBonus + " bonus)" : "");
+    $("stPcsSub").textContent = "keluar fisik: " + (st.totalPcs + st.totalBonus).toLocaleString("id-ID") + " pcs";
+    if ($("stBonus")) $("stBonus").textContent = st.totalBonus.toLocaleString("id-ID");
+    if ($("stBonusSub")) $("stBonusSub").textContent = st.bonusOrders
+      ? (st.bonusOrders + " pesanan · klik lihat")
+      : "belum ada bonus";
+    if ($("cardBonus")) $("cardBonus").classList.toggle("active", activeBonusOnly);
     $("stPaid").textContent = rp(st.totalLunas);
     $("stPaidSub").textContent = "dari " + st.jumlah + " pesanan aktif";
     $("stUnpaid").textContent = rp(Math.max(0, st.totalSemua - st.totalLunas));
@@ -266,17 +291,20 @@
       chartBox.innerHTML = "";
       keys.forEach((k) => {
         const v = st.perProduk[k];
+        const b = st.bonusPerProduk[k] || 0;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "hrow" + (activeProdFilter === k ? " active" : "");
         btn.title = "Klik untuk melihat daftar pembeli " + k;
         btn.innerHTML =
-          '<div class="k">' + esc(k) + '</div>' +
+          '<div class="k">' + esc(k) + (b > 0 ? '<span class="bns-tag">+' + b + ' bonus</span>' : '') + '</div>' +
           '<div class="hbar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></div>' +
           '<div class="v">' + v.toLocaleString("id-ID") + ' pcs</div>' +
           '<div class="arr">›</div>';
         btn.onclick = () => {
           activeProdFilter = (activeProdFilter === k) ? "" : k;
+          activeBonusOnly = false;
+          if ($("cardBonus")) $("cardBonus").classList.remove("active");
           curPage = 1;
           renderChartActive();
           render();
@@ -314,11 +342,21 @@
     const bar = $("prodFilterBar");
     const txt = $("prodFilterText");
     if (!bar || !txt) return;
-    if (!activeProdFilter) {
+    if (!activeProdFilter && !activeBonusOnly) {
       bar.classList.remove("show");
       return;
     }
     const aktifMatch = list.filter((r) => r.status !== "Batal");
+    if (activeBonusOnly) {
+      const totalBonus = aktifMatch.reduce((s, r) => s + (Number(r.bonus) || 0), 0);
+      const totalVal = aktifMatch.reduce((s, r) => s + (Number(r.total) || 0), 0);
+      txt.innerHTML =
+        'Menampilkan pesanan <b>yang mendapat Bonus</b> — ' +
+        '<b>' + list.length + '</b> transaksi · total <b>+' + totalBonus.toLocaleString("id-ID") + ' pcs bonus</b> · ' +
+        'nilai transaksi <b>' + rp(totalVal) + '</b>';
+      bar.classList.add("show");
+      return;
+    }
     const totalQty = aktifMatch.reduce((s, r) => s + qtyProductInOrder(r, activeProdFilter), 0);
     const totalVal = aktifMatch.reduce((s, r) => s + (Number(r.total) || 0), 0);
     txt.innerHTML =
@@ -429,6 +467,7 @@
     const f = $("filter").value;
     const ch = $("filterChannel") ? $("filterChannel").value : "";
     return rows.filter((r) => {
+      if (activeBonusOnly && !(Number(r.bonus) > 0)) return false;
       if (activeProdFilter && !orderHasProduct(r, activeProdFilter)) return false;
       if (f && r.status !== f) return false;
       if (ch && r.channel !== ch) return false;
@@ -517,7 +556,7 @@
 
     slice.forEach((r) => {
       const tr = document.createElement("tr");
-      const bonusTxt = r.bonus ? " (+" + r.bonus + " bonus)" : "";
+      const bonusTxt = r.bonus ? ' <span class="bns-tag">+' + r.bonus + ' bonus</span>' : "";
       const buktiBadge = r.ada_bukti
         ? '<span class="pill-badge ok">Ada</span>'
         : '<span class="mut">—</span>';
@@ -1432,9 +1471,22 @@
 
   if ($("btnClearProdFilter")) $("btnClearProdFilter").onclick = () => {
     activeProdFilter = "";
+    activeBonusOnly = false;
+    if ($("cardBonus")) $("cardBonus").classList.remove("active");
     curPage = 1;
     renderChartActive();
     render();
+  };
+  if ($("cardBonus")) $("cardBonus").onclick = () => {
+    activeBonusOnly = !activeBonusOnly;
+    if (activeBonusOnly) activeProdFilter = "";
+    $("cardBonus").classList.toggle("active", activeBonusOnly);
+    curPage = 1;
+    renderChartActive();
+    render();
+    if (activeBonusOnly && $("ordersCard")) {
+      $("ordersCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
   $("q").oninput = () => { curPage = 1; render(); };
   $("filter").onchange = () => { curPage = 1; renderTabs(); render(); };
