@@ -186,44 +186,28 @@
     slides.forEach((s, i) => {
       const p = s.kode ? produkByKode(s.kode) : null;
       const el = document.createElement("article");
-      el.className = "sc-slide" + (i === scIdx ? " active" : "");
+      const tone = "tone-" + ((i % 4) + 1);
+      el.className = "sc-slide " + tone + (i === scIdx ? " active" : "");
 
-      const media = document.createElement("div");
-      media.className = "sc-media";
-      if (p && p.gambar) {
-        const im = document.createElement("img");
-        im.className = "sc-photo"; im.src = p.gambar; im.alt = p.nama || s.title;
-        media.appendChild(im);
-      } else {
-        media.innerHTML =
-          '<div class="sc-placeholder">' +
-            '<div class="sc-logo-ring"><img src="assets/logo.png" alt="DWP BMKG"></div>' +
-            '<span>' + esc(p ? p.kode : "DWP BMKG COLLECTION") + '</span>' +
-          '</div>';
-      }
+      const content = document.createElement("div");
+      content.className = "sc-content";
+      const headingTag = i === 0 ? "h1" : "h2";
+      const stockTxt = p
+        ? (isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis"))
+        : "";
+      const metaHtml = p
+        ? '<div class="sc-meta"><strong>' + rp(p.harga) + '</strong>' +
+          '<span class="sep-dot">·</span><span>' + stockTxt + '</span></div>'
+        : '<div class="sc-meta"><span>Koleksi Resmi DWP BMKG</span></div>';
 
-      const b = document.createElement("div");
-      b.className = "sc-badge";
-      b.textContent = s.badge || "Pilihan Resmi";
-      const ix = document.createElement("div");
-      ix.className = "sc-index";
-      ix.textContent = String(i + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
-      media.append(b, ix);
+      content.innerHTML =
+        '<div class="sc-eyebrow">' + esc(s.badge || "Koleksi Resmi") + '</div>' +
+        '<' + headingTag + '>' + esc(s.title || (p ? p.nama : "Official Batik BMKG")) + '</' + headingTag + '>' +
+        '<p>' + esc(s.desc || (p ? p.deskripsi : "")) + '</p>' +
+        metaHtml;
 
-      const body = document.createElement("div");
-      body.className = "sc-body";
-      const priceHtml = p
-        ? '<div class="sc-price">' + rp(p.harga) +
-          '<small>' + (isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis")) + '</small></div>'
-        : '<div class="sc-price" style="font-size:13.5px;color:var(--sage)">Koleksi Resmi<small>DWP BMKG</small></div>';
-
-      body.innerHTML =
-        '<div><h3>' + esc(s.title || (p ? p.nama : "Official Batik BMKG")) + '</h3>' +
-        '<p>' + esc(s.desc || (p ? p.deskripsi : "")) + '</p></div>';
-
-      const foot = document.createElement("div");
-      foot.className = "sc-foot";
-      foot.innerHTML = priceHtml;
+      const actions = document.createElement("div");
+      actions.className = "sc-actions";
       const btn = document.createElement("button");
       btn.type = "button"; btn.className = "sc-cta";
       btn.textContent = s.cta || "Pesan Sekarang";
@@ -238,18 +222,38 @@
           if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       };
-      foot.appendChild(btn);
-      body.appendChild(foot);
+      const link = document.createElement("a");
+      link.className = "sc-link"; link.href = "#katalog";
+      link.textContent = "Lihat semua produk";
+      actions.append(btn, link);
+      content.appendChild(actions);
 
-      el.append(media, body);
+      const media = document.createElement("div");
+      media.className = "sc-media";
+      if (p && p.gambar) {
+        const im = document.createElement("img");
+        im.className = "sc-photo"; im.src = p.gambar; im.alt = p.nama || s.title;
+        media.appendChild(im);
+      } else {
+        media.innerHTML =
+          '<div class="sc-art">' +
+            '<img src="assets/logo.png" alt="Logo DWP BMKG">' +
+            '<div class="art-code">' + esc(p ? p.kode : "DWP BMKG") + '</div>' +
+            '<div class="art-org">Dharma Wanita Persatuan BMKG</div>' +
+          '</div>';
+      }
+
+      el.append(content, media);
       track.appendChild(el);
 
-      const d = document.createElement("button");
-      d.type = "button";
-      d.className = i === scIdx ? "on" : "";
-      d.setAttribute("aria-label", "Slide " + (i + 1));
-      d.onclick = () => goSlide(i);
-      dots.appendChild(d);
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "sc-tab" + (i === scIdx ? " on" : "");
+      tab.setAttribute("role", "tab");
+      tab.innerHTML = '<span class="t-num">' + String(i + 1).padStart(2, "0") + '</span>' +
+        '<span class="t-lbl">' + esc(s.badge || s.title || ("Slide " + (i + 1))) + '</span>';
+      tab.onclick = () => goSlide(i);
+      dots.appendChild(tab);
     });
 
     startSlideTimer();
@@ -261,7 +265,7 @@
     scIdx = (n + slides.length) % slides.length;
     scProg = 0;
     const allS = document.querySelectorAll("#scTrack .sc-slide");
-    const allD = document.querySelectorAll("#scDots button");
+    const allD = document.querySelectorAll("#scDots .sc-tab");
     allS.forEach((el, i) => el.classList.toggle("active", i === scIdx));
     allD.forEach((el, i) => el.classList.toggle("on", i === scIdx));
     const bar = $("scBar"); if (bar) bar.style.width = "0%";

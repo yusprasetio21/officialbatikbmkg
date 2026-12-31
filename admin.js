@@ -165,6 +165,7 @@
   let perPage = 10;
   let sheetMode = "preview"; // "preview" | "edit"
   let activeView = "dash";
+  let activeProdFilter = ""; // filter drill-down dari grafik Penjualan per Produk
 
   const STATUS_ORDER = [
     "Menunggu Pembayaran", "Bukti Terkirim", "Diproses (Packing)", "Dikirim", "Selesai", "Batal"
@@ -258,16 +259,73 @@
 
     const keys = Object.keys(st.perProduk).sort((a, b) => st.perProduk[b] - st.perProduk[a]);
     const max = Math.max.apply(null, keys.map((k) => st.perProduk[k]).concat([1]));
-    $("sizeChart").innerHTML = keys.length
-      ? keys.map((k) => {
-          const v = st.perProduk[k];
-          return '<div class="hrow"><div class="k" title="' + esc(k) + '">' + esc(k) + '</div>' +
-            '<div class="hbar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></div>' +
-            '<div class="v">' + v.toLocaleString("id-ID") + ' pcs</div></div>';
-        }).join("")
-      : '<div class="empty">Belum ada penjualan.</div>';
+    const chartBox = $("sizeChart");
+    if (!keys.length) {
+      chartBox.innerHTML = '<div class="empty">Belum ada penjualan.</div>';
+    } else {
+      chartBox.innerHTML = "";
+      keys.forEach((k) => {
+        const v = st.perProduk[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hrow" + (activeProdFilter === k ? " active" : "");
+        btn.title = "Klik untuk melihat daftar pembeli " + k;
+        btn.innerHTML =
+          '<div class="k">' + esc(k) + '</div>' +
+          '<div class="hbar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></div>' +
+          '<div class="v">' + v.toLocaleString("id-ID") + ' pcs</div>' +
+          '<div class="arr">›</div>';
+        btn.onclick = () => {
+          activeProdFilter = (activeProdFilter === k) ? "" : k;
+          curPage = 1;
+          renderChartActive();
+          render();
+          if (activeProdFilter && $("ordersCard")) {
+            $("ordersCard").scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        };
+        chartBox.appendChild(btn);
+      });
+    }
 
     renderMap(st.perKota);
+  }
+
+  function renderChartActive() {
+    document.querySelectorAll("#sizeChart .hrow").forEach((el) => {
+      const k = (el.querySelector(".k")?.textContent || "").trim();
+      el.classList.toggle("active", !!activeProdFilter && k === activeProdFilter);
+    });
+  }
+
+  function orderHasProduct(r, prodKey) {
+    if (!prodKey) return true;
+    const uk = parseDetail(r.detail || r.ukuran);
+    if (uk[prodKey] !== undefined) return true;
+    return String(r.detail || r.ukuran || "").toUpperCase().indexOf(prodKey) >= 0;
+  }
+
+  function qtyProductInOrder(r, prodKey) {
+    const uk = parseDetail(r.detail || r.ukuran);
+    return uk[prodKey] || 0;
+  }
+
+  function renderProdFilterBar(list) {
+    const bar = $("prodFilterBar");
+    const txt = $("prodFilterText");
+    if (!bar || !txt) return;
+    if (!activeProdFilter) {
+      bar.classList.remove("show");
+      return;
+    }
+    const aktifMatch = list.filter((r) => r.status !== "Batal");
+    const totalQty = aktifMatch.reduce((s, r) => s + qtyProductInOrder(r, activeProdFilter), 0);
+    const totalVal = aktifMatch.reduce((s, r) => s + (Number(r.total) || 0), 0);
+    txt.innerHTML =
+      'Menampilkan pembeli produk <b>' + esc(activeProdFilter) + '</b> — ' +
+      '<b>' + list.length + '</b> transaksi · <b>' + totalQty.toLocaleString("id-ID") + ' pcs</b> produk ini · ' +
+      'total transaksi <b>' + rp(totalVal) + '</b>';
+    bar.classList.add("show");
   }
 
   /* ---------- peta Leaflet ---------- */
@@ -371,10 +429,11 @@
     const f = $("filter").value;
     const ch = $("filterChannel") ? $("filterChannel").value : "";
     return rows.filter((r) => {
+      if (activeProdFilter && !orderHasProduct(r, activeProdFilter)) return false;
       if (f && r.status !== f) return false;
       if (ch && r.channel !== ch) return false;
       if (!q) return true;
-      return (r.nama + " " + r.no + " " + r.resi + " " + r.hp + " " + r.alamat + " " + r.kota + " " + r.bank_tf + " " + r.nama_tf).toLowerCase().indexOf(q) >= 0;
+      return (r.nama + " " + r.no + " " + r.resi + " " + r.hp + " " + r.alamat + " " + r.kota + " " + r.bank_tf + " " + r.nama_tf + " " + r.detail).toLowerCase().indexOf(q) >= 0;
     });
   }
 
@@ -437,6 +496,7 @@
 
   function render() {
     const list = filteredRows();
+    renderProdFilterBar(list);
     if ($("ordersMeta")) $("ordersMeta").textContent = list.length + " transaksi";
 
     const tb = $("tbody");
@@ -1199,6 +1259,12 @@
     else load();
   };
 
+  if ($("btnClearProdFilter")) $("btnClearProdFilter").onclick = () => {
+    activeProdFilter = "";
+    curPage = 1;
+    renderChartActive();
+    render();
+  };
   $("q").oninput = () => { curPage = 1; render(); };
   $("filter").onchange = () => { curPage = 1; renderTabs(); render(); };
   if ($("filterChannel")) $("filterChannel").onchange = () => { curPage = 1; render(); };
