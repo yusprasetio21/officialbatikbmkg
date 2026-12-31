@@ -33,6 +33,31 @@ admin/belibatikbmkg/
   `Tandai Dipacking` → `Tandai Dikirim` (wajib isi no. resi + kurir) → `Tandai Selesai`
 - Sheet **rapi**: 1 baris per pesanan (18 kolom) + sheet `DetailUkuran` (rincian produk)
 
+## Sheet `Produk` (foto produk)
+
+Foto produk tidak disimpan di sheet sebagai file, melainkan link Google Drive (hasil upload lewat Cloudflare Worker `worker.js`).
+
+| Kolom | Isi |
+|---|---|
+| Kode | Kode produk, mis. `BATIK BMKG-3M` |
+| Nama | Nama produk |
+| Harga | Harga satuan (angka) |
+| Stok | Stok tersedia (0 = tidak dibatasi) |
+| Gambar | URL foto produk di Google Drive |
+
+Aksi Apps Script terkait:
+
+- `getProduk` — publik, mengembalikan daftar produk beserta URL gambar (dipakai `app.js` saat halaman dibuka).
+- `saveProdukFoto` — butuh `token` admin, upsert baris produk (Kode, Nama, Harga, Stok, Gambar) ke sheet `Produk`.
+
+Di admin: tab **Produk & Foto** menampilkan semua produk dari `PRODUK` + data sheet, tombol **Upload foto** mengirim file ke Worker (field `file`, `prefix: batikbmkg-produk`, `secret`), lalu URL-nya disimpan lewat `saveProdukFoto`. Tombol **Hapus** mengosongkan kolom Gambar.
+
+## Katalog produk (carousel)
+
+Katalog di halaman pemesan berupa carousel: geser ke kiri/kanan dengan swipe, tombol **‹ ›** (`#katPrev` / `#katNext`), atau dots (`#katDots`). CSS memakai `scroll-snap` pada `.grid-produk`.
+
+Form **Produk & jumlah pesanan** memakai baris dinamis `.produk-row` (select produk + qty + tombol hapus + subtotal), tombol **+ Tambah produk lain** (`#addProduk`) untuk menambah baris.
+
 ## Katalog produk
 
 Daftar produk ada di `config.js` (bukan di Sheet) â€” sesuaikan harga/stok di sana:
