@@ -443,38 +443,117 @@
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.bad{background:var(--err)} .toast.good{background:var(--emerald)}
 
-  /* ---------- NOTIFIKASI PESANAN BARU ---------- */
+  /* ---------- NOTIFIKASI ALA iOS (LIQUID GLASS TOP BANNER) ---------- */
   .notif-btn{position:relative}
   .notif-badge{
     position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;
     border-radius:99px;background:var(--err);color:#fff;font-size:10px;font-weight:700;
-    display:none;place-items:center;font-family:var(--font-mono);box-shadow:0 2px 6px rgba(196,61,61,.4);
+    display:none;align-items:center;justify-content:center;font-family:var(--font-mono);
+    box-shadow:0 2px 6px rgba(196,61,61,.4);
   }
-  .notif-badge.on{display:grid}
+  .notif-badge.on{display:flex}
+
   .notif-pop{
-    position:fixed;right:20px;bottom:20px;width:calc(100vw - 24px);max-width:410px;
-    background:#fff;border-radius:22px;padding:18px;z-index:1650;
-    box-shadow:0 24px 64px rgba(15,23,21,.24);border:1.5px solid #d7e9df;
-    display:none;flex-direction:column;
-    animation:npSlide .25s ease-out;
+    position:fixed;top:16px;left:50%;
+    width:calc(100vw - 24px);max-width:440px;
+    background:rgba(20,25,24,.90);
+    color:#fff;
+    border-radius:26px;
+    padding:14px 16px 14px;
+    z-index:1750;
+    border:1px solid rgba(255,255,255,.20);
+    box-shadow:
+      0 22px 60px rgba(0,0,0,.32),
+      0 4px 16px rgba(0,0,0,.18),
+      inset 0 1px 0 rgba(255,255,255,.22);
+    -webkit-backdrop-filter:blur(26px) saturate(180%);
+    backdrop-filter:blur(26px) saturate(180%);
+    display:none;
+    flex-direction:column;
+    transform:translateX(-50%) translateY(-130%) scale(.92);
+    opacity:0;
+    transition:transform .42s cubic-bezier(.22,1.18,.36,1), opacity .26s ease;
+    pointer-events:none;
   }
-  .notif-pop > * + *{margin-top:12px}
-  .notif-pop.on{display:flex}
-  @media(max-width:520px){.notif-pop{left:12px;right:12px;bottom:12px;width:auto;max-width:none;padding:15px}}
-  @keyframes npSlide{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
-  .np-head{display:flex;align-items:center;gap:9px}
-  .np-pulse{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:0 0 auto;box-shadow:0 0 0 0 rgba(22,163,74,.55);animation:npPulse 1.6s infinite}
-  @keyframes npPulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}70%{box-shadow:0 0 0 10px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
-  .np-head strong{font-family:var(--font-head);font-size:14.5px;color:var(--ink)}
-  .np-count{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--emerald-soft);color:var(--emerald)}
-  .np-close{margin-left:auto;border:0;background:#f2f5f3;color:var(--ink-2);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px}
-  .np-close:hover{background:#e4eae6;color:var(--ink)}
-  .np-body{background:#f7faf8;border-radius:14px;padding:11px 13px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
-  .np-kv{display:grid;grid-template-columns:82px 1fr;gap:4px 8px}
-  .np-kv b{color:var(--mut);font-weight:600}
-  .np-tot{font-family:var(--font-head);font-weight:800;color:var(--ink);font-size:14px}
-  .np-acts{display:flex;gap:8px;flex-wrap:wrap}
-  .np-acts .btn-primary,.np-acts .btn-ok{flex:1}
+  .notif-pop.on{
+    display:flex;
+    transform:translateX(-50%) translateY(0) scale(1);
+    opacity:1;
+    pointer-events:auto;
+  }
+  .notif-pop.show-anim{
+    animation:iosDrop .44s cubic-bezier(.22,1.18,.36,1) both;
+  }
+  @keyframes iosDrop{
+    0%{opacity:0;transform:translateX(-50%) translateY(-115%) scale(.88)}
+    100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+  }
+  @media(max-width:520px){
+    .notif-pop{top:10px;width:calc(100vw - 20px);max-width:none;border-radius:24px;padding:13px 14px}
+  }
+
+  .np-top{display:flex;align-items:center}
+  .np-app-icon{
+    width:40px;height:40px;border-radius:12px;background:#fff;padding:4px;
+    margin-right:11px;flex:0 0 auto;position:relative;
+    box-shadow:0 4px 12px rgba(0,0,0,.22);
+  }
+  .np-app-icon img{width:100%;height:100%;object-fit:contain;display:block}
+  .np-app-icon .np-pulse{
+    position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;
+    background:#22c55e;border:2px solid #141918;
+    box-shadow:0 0 0 0 rgba(34,197,94,.7);
+    animation:npPulse 1.5s infinite;
+  }
+  @keyframes npPulse{
+    0%{box-shadow:0 0 0 0 rgba(34,197,94,.7)}
+    70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}
+    100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}
+  }
+  .np-head-txt{flex:1;min-width:0}
+  .np-meta-row{display:flex;align-items:center;justify-content:space-between}
+  .np-app-name{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.68)}
+  .np-time{font-size:11px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+  .np-head-txt strong{
+    display:block;font-family:var(--font-head);font-size:14.5px;font-weight:700;color:#fff;
+    line-height:1.25;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .np-close{
+    margin-left:10px;border:0;background:rgba(255,255,255,.14);color:rgba(255,255,255,.88);
+    width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:12px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .np-close:hover{background:rgba(255,255,255,.26);color:#fff}
+
+  .np-body{
+    margin-top:11px;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:16px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.92);
+  }
+  .np-kv{display:grid;grid-template-columns:74px 1fr;gap:3px 8px}
+  .np-kv b{color:rgba(255,255,255,.58);font-weight:500}
+  .np-tot{font-family:var(--font-head);font-weight:800;color:#6ee7b7;font-size:14px}
+  .np-body .pill-badge.ok{background:rgba(34,197,94,.22);color:#86efac}
+  .np-body .pill-badge.off{background:rgba(255,255,255,.14);color:rgba(255,255,255,.78)}
+  .np-body .bns-tag{background:rgba(251,191,36,.22);color:#fde68a}
+
+  .np-acts{display:flex;align-items:center;margin-top:11px}
+  .np-acts .btn{border-radius:999px;font-size:12.5px;font-weight:700;padding:9px 14px;border:0;cursor:pointer}
+  .np-acts .btn + .btn{margin-left:7px}
+  .np-btn-go{flex:1;background:#22c55e;color:#052e16}
+  .np-btn-go:hover{background:#4ade80}
+  .np-btn-sub{background:rgba(255,255,255,.14);color:#fff}
+  .np-btn-sub:hover{background:rgba(255,255,255,.24)}
+
+  .np-foot{
+    margin-top:8px;display:flex;align-items:center;justify-content:space-between;
+    font-size:11px;color:rgba(255,255,255,.58);
+  }
+  .np-grab{width:38px;height:4px;border-radius:99px;background:rgba(255,255,255,.24);margin:10px auto -2px}
+  .np-os-btn{
+    background:transparent;border:0;color:#7dd3fc;font-size:11px;font-weight:600;
+    cursor:pointer;padding:2px 0;text-decoration:underline;
+  }
   .spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:middle}
   @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -959,22 +1038,35 @@
   <img id="lightboxImg" src="" alt="Bukti bayar ukuran penuh">
 </div>
 
-<!-- POP-UP NOTIFIKASI PESANAN BARU -->
-<div class="notif-pop" id="newOrderPopup" role="alertdialog" aria-live="polite">
-  <div class="np-head">
-    <span class="np-pulse"></span>
-    <strong id="nopHeading">Pesanan Baru Masuk!</strong>
-    <span class="np-count" id="nopCount">1 baru</span>
+<!-- POP-UP NOTIFIKASI PESANAN BARU (GAYA iOS LIQUID GLASS) -->
+<div class="notif-pop" id="newOrderPopup" role="alertdialog" aria-live="assertive">
+  <div class="np-top">
+    <div class="np-app-icon">
+      <img src="assets/logo.png" alt="Logo DWP BMKG">
+      <span class="np-pulse"></span>
+    </div>
+    <div class="np-head-txt">
+      <div class="np-meta-row">
+        <span class="np-app-name">Official Batik BMKG</span>
+        <span class="np-time" id="nopCount">sekarang</span>
+      </div>
+      <strong id="nopHeading">Pesanan Baru Masuk!</strong>
+    </div>
     <button type="button" class="np-close" id="nopClose" aria-label="Tutup">✕</button>
   </div>
   <div class="np-body">
     <div class="np-kv" id="nopBody"></div>
   </div>
   <div class="np-acts">
-    <button type="button" class="btn btn-ok btn-sm" id="nopProcess">Proses &amp; Cek Bukti</button>
-    <button type="button" class="btn btn-ghost btn-sm" id="nopNext" style="display:none">Berikutnya</button>
-    <button type="button" class="btn btn-ghost btn-sm" id="nopDismiss">Tutup</button>
+    <button type="button" class="btn np-btn-go" id="nopProcess">Proses &amp; Cek Bukti</button>
+    <button type="button" class="btn np-btn-sub" id="nopNext" style="display:none">Berikutnya</button>
+    <button type="button" class="btn np-btn-sub" id="nopDismiss">Nanti</button>
   </div>
+  <div class="np-foot" id="nopFoot">
+    <span id="nopQueueTxt">Siap diproses</span>
+    <button type="button" class="np-os-btn" id="nopEnableOs" style="display:none">Aktifkan notif layar</button>
+  </div>
+  <div class="np-grab"></div>
 </div>
 
 <div class="toast" id="toast"></div>

@@ -1813,12 +1813,15 @@
     }
   };
 
-  /* ---------- load data & notifikasi pesanan baru ---------- */
-  const POLL_MS = 20000;
+  /* ---------- load data & notifikasi ala iOS ---------- */
+  const POLL_MS_VISIBLE = 20000;
+  const POLL_MS_HIDDEN = 40000;
+  const BASE_TITLE = document.title;
   let pollTimer = null;
   let isPolling = false;
   let notifQueue = [];
   let currentNotifOrder = null;
+  let initialPopupShown = false;
 
   function seenStoreKey() {
     return "batik_seen_orders_" + btoa(unescape(encodeURIComponent(getWebAppUrl().slice(-24)))).replace(/=+$/, "");
@@ -1857,10 +1860,12 @@
 
   function updateNotifBell() {
     const badge = $("notifBadge");
-    if (!badge) return;
     const n = pendingOrdersList().length;
-    badge.textContent = n > 99 ? "99+" : String(n);
-    badge.classList.toggle("on", n > 0);
+    if (badge) {
+      badge.textContent = n > 99 ? "99+" : String(n);
+      badge.classList.toggle("on", n > 0);
+    }
+    document.title = n > 0 ? "(" + n + ") " + BASE_TITLE : BASE_TITLE;
   }
 
   function playNotifSound() {
@@ -1869,17 +1874,48 @@
       if (!AC) return;
       const ctx = new AC();
       const now = ctx.currentTime;
-      [[660, 0], [880, 0.14]].forEach(([freq, offset]) => {
+      // Nada lembut 3-ketuk mirip notifikasi modern
+      [[784, 0, 0.16], [1046.5, 0.11, 0.22], [1318.5, 0.22, 0.28]].forEach(([freq, offset, dur]) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, now + offset);
-        gain.gain.setValueAtTime(0.08, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+        gain.gain.setValueAtTime(0.075, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
         osc.connect(gain); gain.connect(ctx.destination);
         osc.start(now + offset);
-        osc.stop(now + offset + 0.26);
+        osc.stop(now + offset + dur + 0.02);
       });
+    } catch (e) {}
+  }
+
+  function updateOsNotifBtn() {
+    const btn = $("nopEnableOs");
+    if (!btn) return;
+    if (typeof window.Notification !== "undefined" && Notification.permission === "default") {
+      btn.style.display = "";
+    } else {
+      btn.style.display = "none";
+    }
+  }
+
+  function fireOsNotification(order, headingLabel) {
+    try {
+      if (typeof window.Notification === "undefined" || Notification.permission !== "granted") return;
+      const body = order.nama + " · " + (order.detail || order.ukuran) + " (" + rp(order.total) + ")" +
+        (order.ada_bukti ? " — Foto bukti siap dicek!" : "");
+      const n = new Notification(headingLabel || "Pesanan Baru — Batik BMKG", {
+        body: body,
+        icon: "assets/logo.png",
+        tag: "batik-order-" + order.no,
+        requireInteraction: true
+      });
+      n.onclick = () => {
+        try { window.focus(); } catch (e) {}
+        const latest = rows.find((r) => r.no === order.no) || order;
+        bukaModal(latest);
+        n.close();
+      };
     } catch (e) {}
   }
 
@@ -1889,55 +1925,79 @@
     currentNotifOrder = order;
     const lk = lokasiPesanan(order);
     const buktiTag = order.ada_bukti
-      ? '<span class="pill-badge ok">Ada foto bukti</span>'
-      : '<span class="pill-badge off">Belum upload</span>';
+      ? '<span class="pill-badge ok">Foto bukti siap dicek</span>'
+      : '<span class="pill-badge off">Belum upload bukti</span>';
     const bnsTag = order.bonus ? ' <span class="bns-tag">+' + order.bonus + ' bonus</span>' : "";
     $("nopHeading").textContent = headingLabel || "Pesanan Baru Masuk!";
     const qLen = notifQueue.length;
-    $("nopCount").textContent = qLen > 1 ? qLen + " menunggu" : (order.channel || "Web");
+    $("nopCount").textContent = order.waktu ? String(order.waktu).slice(-8) : "baru saja";
+    const qt = $("nopQueueTxt");
+    if (qt) {
+      qt.textContent = qLen > 1 ? ("1 dari " + qLen + " pesanan menunggu") : ("Channel: " + (order.channel || "Web"));
+    }
     $("nopBody").innerHTML =
       '<b>No. Order</b><span class="mono" style="font-weight:700">' + esc(order.no) + '</span>' +
       '<b>Pemesan</b><span><b>' + esc(order.nama) + '</b>' + (order.hp ? ' · <span class="num">' + esc(order.hp) + '</span>' : '') + '</span>' +
       '<b>Produk</b><span>' + esc(order.detail || order.ukuran) + ' (' + order.pcs + ' pcs' + bnsTag + ')</span>' +
-      '<b>Total</b><span class="np-tot">' + rp(order.total) + (order.bank_tf ? ' <small class="mut" style="font-weight:500">· ' + esc(order.bank_tf) + '</small>' : '') + '</span>' +
+      '<b>Total</b><span class="np-tot">' + rp(order.total) + (order.bank_tf ? ' <small style="color:rgba(255,255,255,.6);font-weight:500">· ' + esc(order.bank_tf) + '</small>' : '') + '</span>' +
       '<b>Lokasi</b><span>' + esc(lk.kota || order.alamat || "-") + '</span>' +
       '<b>Bukti</b><span>' + buktiTag + '</span>';
 
     const btnNext = $("nopNext");
     if (btnNext) btnNext.style.display = qLen > 1 ? "" : "none";
+    updateOsNotifBtn();
+
+    // Trigger ulang animasi drop ala iOS setiap ganti kartu
+    pop.classList.remove("show-anim");
     pop.classList.add("on");
+    void pop.offsetWidth;
+    pop.classList.add("show-anim");
   }
 
-  function detectNewOrders(newList) {
+  function detectNewOrders(newList, isInitialLoad) {
     const prev = loadSeenMap();
     const curMap = buildSeenMap(newList);
-    if (!prev) {
-      saveSeenMap(curMap);
+    saveSeenMap(curMap);
+
+    const fresh = [];
+    if (prev) {
+      newList.forEach((r) => {
+        if (!r || !r.no) return;
+        const old = prev[r.no];
+        if (!old && (r.status === "Menunggu Pembayaran" || r.status === "Bukti Terkirim")) {
+          fresh.push({ order: r, label: r.ada_bukti ? "Pesanan + Bukti Baru!" : "Pesanan Baru Masuk!" });
+        } else if (old && !old.ada_bukti && r.ada_bukti) {
+          fresh.push({ order: r, label: "Bukti Bayar Baru Masuk!" });
+        }
+      });
+    }
+
+    if (fresh.length) {
+      fresh.forEach((item) => {
+        if (!notifQueue.some((q) => q.order.no === item.order.no && q.label === item.label)) {
+          notifQueue.push(item);
+        }
+      });
+      playNotifSound();
+      fireOsNotification(fresh[0].order, fresh[0].label);
+      showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
       return;
     }
 
-    const fresh = [];
-    newList.forEach((r) => {
-      if (!r || !r.no) return;
-      const old = prev[r.no];
-      if (!old && (r.status === "Menunggu Pembayaran" || r.status === "Bukti Terkirim")) {
-        fresh.push({ order: r, label: r.ada_bukti ? "Pesanan + Bukti Baru!" : "Pesanan Baru Masuk!" });
-      } else if (old && !old.ada_bukti && r.ada_bukti) {
-        fresh.push({ order: r, label: "Bukti Bayar Baru Masuk!" });
+    // Saat admin BARU buka halaman & sudah ada pesanan menunggu (jangan cuma badge doang!)
+    if (isInitialLoad && !initialPopupShown) {
+      const pend = newList
+        .filter((r) => r.status === "Bukti Terkirim" || r.status === "Menunggu Pembayaran")
+        .sort((a, b) => (a.status === "Bukti Terkirim" ? 0 : 1) - (b.status === "Bukti Terkirim" ? 0 : 1));
+      if (pend.length) {
+        initialPopupShown = true;
+        notifQueue = pend.map((r) => ({
+          order: r,
+          label: r.status === "Bukti Terkirim" ? "Perlu Cek Bukti Bayar" : "Pesanan Menunggu Pembayaran"
+        }));
+        showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
       }
-    });
-
-    saveSeenMap(curMap);
-    if (!fresh.length) return;
-
-    fresh.forEach((item) => {
-      if (!notifQueue.some((q) => q.order.no === item.order.no && q.label === item.label)) {
-        notifQueue.push(item);
-      }
-    });
-    playNotifSound();
-    toast("🔔 " + fresh[0].label + " (" + fresh[0].order.nama + ")", "good");
-    showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
+    }
   }
 
   function dismissNotifCurrent() {
@@ -1946,15 +2006,32 @@
       showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
     } else {
       const pop = $("newOrderPopup");
-      if (pop) pop.classList.remove("on");
+      if (pop) { pop.classList.remove("on"); pop.classList.remove("show-anim"); }
       currentNotifOrder = null;
     }
   }
 
+  if ($("nopEnableOs")) $("nopEnableOs").onclick = async () => {
+    try {
+      if (typeof window.Notification === "undefined") {
+        toast("Browser ini tidak mendukung notifikasi layar.", "bad");
+        return;
+      }
+      const res = await Notification.requestPermission();
+      updateOsNotifBtn();
+      if (res === "granted") {
+        toast("Notifikasi layar aktif! Pesanan baru tetap muncul saat beda tab.", "good");
+      } else {
+        toast("Izin notifikasi layar ditolak.", "bad");
+      }
+    } catch (e) {}
+  };
+
   if ($("nopClose")) $("nopClose").onclick = () => {
     notifQueue = [];
     currentNotifOrder = null;
-    if ($("newOrderPopup")) $("newOrderPopup").classList.remove("on");
+    const pop = $("newOrderPopup");
+    if (pop) { pop.classList.remove("on"); pop.classList.remove("show-anim"); }
   };
   if ($("nopDismiss")) $("nopDismiss").onclick = dismissNotifCurrent;
   if ($("nopNext")) $("nopNext").onclick = dismissNotifCurrent;
@@ -1979,17 +2056,36 @@
     showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
   };
 
+  // Swipe ke atas untuk tutup banner ala iOS di layar HP
+  (function bindSwipeDismiss() {
+    const pop = $("newOrderPopup");
+    if (!pop) return;
+    let sy = 0;
+    pop.addEventListener("touchstart", (e) => { if (e.touches && e.touches[0]) sy = e.touches[0].clientY; }, { passive: true });
+    pop.addEventListener("touchend", (e) => {
+      if (e.changedTouches && e.changedTouches[0] && (sy - e.changedTouches[0].clientY) > 42) {
+        dismissNotifCurrent();
+      }
+    }, { passive: true });
+  })();
+
   function stopPolling() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+  }
+
+  function scheduleNextPoll() {
+    stopPolling();
+    if (!getToken() || cekKonfigurasi()) return;
+    pollTimer = setTimeout(pollOrdersSilent, document.hidden ? POLL_MS_HIDDEN : POLL_MS_VISIBLE);
   }
 
   async function pollOrdersSilent() {
-    if (isPolling || document.hidden || cekKonfigurasi() || !getToken()) return;
+    if (isPolling || cekKonfigurasi() || !getToken()) { scheduleNextPoll(); return; }
     isPolling = true;
     try {
       const out = await api({ aksi: "list" });
       const newList = out.pesanan || [];
-      detectNewOrders(newList);
+      detectNewOrders(newList, false);
       rows = newList;
       setConnStatus(true, "Terhubung");
       updateNotifBell();
@@ -2002,15 +2098,18 @@
       // diam saja saat polling background gagal sementara
     } finally {
       isPolling = false;
+      scheduleNextPoll();
     }
   }
 
   function startPolling() {
-    stopPolling();
-    pollTimer = setInterval(pollOrdersSilent, POLL_MS);
+    scheduleNextPoll();
   }
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && getToken() && !cekKonfigurasi()) pollOrdersSilent();
+    if (!document.hidden && getToken() && !cekKonfigurasi()) {
+      stopPolling();
+      pollOrdersSilent();
+    }
   });
 
   async function load() {
@@ -2022,7 +2121,7 @@
         api({ aksi: "getSettingsAdmin" }).catch(() => ({}))
       ]);
       const newList = listOut.pesanan || [];
-      detectNewOrders(newList);
+      detectNewOrders(newList, true);
       rows = newList;
       if (setOut.link_sheet) setSheetUrl(setOut.link_sheet);
       setConnStatus(true, "Terhubung");
@@ -2106,7 +2205,10 @@
     stopPolling();
     notifQueue = [];
     currentNotifOrder = null;
-    if ($("newOrderPopup")) $("newOrderPopup").classList.remove("on");
+    initialPopupShown = false;
+    document.title = BASE_TITLE;
+    const pop = $("newOrderPopup");
+    if (pop) { pop.classList.remove("on"); pop.classList.remove("show-anim"); }
     localStorage.removeItem(TOKEN_KEY);
     $("appView").classList.remove("on");
     $("tokenInput").value = "";
