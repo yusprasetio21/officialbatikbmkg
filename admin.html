@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Beli Batik BMKG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{--bg:#faf7f2;--paper:#fff;--ink:#221c17;--mut:#7a6f66;--line:#e7dfd5;--gold:#b8863b;--gold-d:#9a6f2c;--brown:#4a3728;--soft:#f4efe8;--ok:#2f7d5b;--err:#c0392b;--shadow:0 10px 30px rgba(74,55,40,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+  .serif{font-family:"Playfair Display",Georgia,serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 20px 60px}
+  h1{font-family:"Playfair Display",serif;font-size:22px;margin:0;font-weight:600}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .mut{color:var(--mut);font-size:13px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  input,select,button,textarea{font-family:Inter,system-ui,sans-serif;font-size:14px}
+  input,select,textarea{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;color:var(--ink);outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,134,59,.15)}
+  input::placeholder{color:#b3a79b}
+  .btn{cursor:pointer;border:0;border-radius:11px;padding:10px 14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:.15s}
+  .btn-primary{background:var(--brown);color:#fff}
+  .btn-primary:hover{background:#3a2b1f}
+  .btn-gold{background:linear-gradient(135deg,#c9963f,var(--gold-d));color:#fff}
+  .btn-ghost{background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold-d)}
+  .btn-sm{padding:7px 11px;font-size:12px}
+  .btn-ok{background:#e6f3ec;color:#1f6a49;border:1px solid #b9dfca}
+  .btn-warn{background:#fbf1dc;color:#8a6116;border:1px solid #efd9a9}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{cursor:pointer;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--mut);font-size:12.5px;font-weight:600}
+  .tab.on{background:var(--brown);color:#fff;border-color:var(--brown)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--mut);font-weight:600;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  td{padding:10px 8px;border-bottom:1px solid #f0ebe3;vertical-align:top}
+  tr:hover td{background:#fbf8f3}
+  .no{font-weight:700;color:var(--gold-d)}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);white-space:nowrap;font-weight:600}
+  .p-wait{color:#8a6116;border-color:#efd9a9;background:#fbf1dc}
+  .p-paid{color:#1f6a49;border-color:#b9dfca;background:#e6f3ec}
+  .p-pack{color:#1f4f8a;border-color:#b9cfee;background:#e8f0fb}
+  .p-ship{color:#5b3ea8;border-color:#d3c6f2;background:#f0ebfb}
+  .p-done{color:#1f6a49;border-color:#b9dfca;background:#e6f3ec}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .modal{position:fixed;inset:0;background:#221c17aa;display:none;place-items:center;padding:16px;z-index:50}
+  .modal.on{display:grid}
+  .modal .box{background:#fff;border:1px solid var(--line);border-radius:20px;max-width:560px;width:100%;padding:22px;max-height:90vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.2)}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:7px 12px;font-size:13.5px;margin:12px 0}
+  .kv b{color:var(--mut);font-weight:600}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#2a2018;color:#fff;padding:12px 16px;border-radius:13px;font-size:14px;transition:.25s;z-index:99;max-width:92vw}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast.bad{background:var(--err)} .toast.good{background:var(--ok)}
+  .empty{padding:28px;text-align:center;color:var(--mut);font-size:13px}
+  .lock{max-width:360px;margin:70px auto;text-align:center}
+  .lock input{width:100%;margin:12px 0}
+  .hint{font-size:12px;color:var(--mut)}
+
+  /* ---------- DASHBOARD ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stat::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--soft)}
+  .stat .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+  .stat .val{font-family:"Playfair Display",serif;font-size:28px;font-weight:700;margin-top:6px;position:relative}
+  .stat .sub{color:var(--mut);font-size:11.5px;margin-top:2px;position:relative}
+  .stat.acc .val{color:var(--brown)}
+  .stat.paid .val{color:var(--ok)}
+  .stat.unpaid .val{color:#b8863b}
+  .dashgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-bottom:18px}
+  @media(max-width:900px){.dashgrid{grid-template-columns:1fr}}
+  .card h2{font-family:"Playfair Display",serif;font-size:17px;margin:0 0 14px;font-weight:600}
+  .hrow{display:grid;grid-template-columns:46px 1fr 66px;gap:10px;align-items:center;margin:9px 0;font-size:12.5px}
+  .hbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden}
+  .hbar i{display:block;height:100%;background:linear-gradient(90deg,#c9963f,var(--gold-d));border-radius:8px;min-width:2px;transition:width .5s}
+  .hrow .k{color:var(--mut);font-weight:700}
+  .hrow .v{text-align:right;font-weight:700}
+  #map{height:330px;border-radius:14px;border:1px solid var(--line);background:#f1ece4}
+  .maphint{font-size:11.5px;color:var(--mut);margin-top:8px}
+  .leaflet-popup-content-wrapper{background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .leaflet-popup-tip{background:#fff}
+  .leaflet-popup-content{margin:10px 12px;font-size:12px;line-height:1.55}
+  .leaflet-control-attribution{background:#ffffffcc!important;color:#8b7f74!important;font-size:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="lockView" class="card lock" style="display:none">
+    <div class="serif" style="font-size:20px;font-weight:600">🔒 Admin</div>
+    <p class="mut">Masukkan token admin untuk melanjutkan.</p>
+    <input id="tokenInput" type="password" placeholder="Token admin">
+    <button class="btn btn-primary" id="btnUnlock" style="width:100%">Buka</button>
+    <p class="hint" id="lockErr" style="color:var(--err)"></p>
+  </div>
+
+  <div id="appView" style="display:none">
+    <div class="top">
+      <div>
+        <h1>Admin — Beli Batik BMKG</h1>
+        <div class="mut">Dashboard penjualan &amp; kelola pesanan: pembayaran → packing → kirim</div>
+      </div>
+      <div class="bar" style="margin:0">
+        <button class="btn btn-ghost btn-sm" id="tabDash">📊 Dashboard</button>
+        <button class="btn btn-ghost btn-sm" id="tabSet">⚙️ Pengaturan</button>
+        <button class="btn btn-ghost btn-sm" id="btnRefresh">↻ Muat ulang</button>
+        <a class="btn btn-ghost btn-sm" href="index.html">→ Halaman pemesan</a>
+      </div>
+    </div>
+
+    <!-- ========== DASHBOARD ========== -->
+    <div id="viewDash">
+    <div class="stats" id="stats">
+      <div class="stat acc"><div class="lbl">Total Terjual</div><div class="val" id="stPcs">0</div><div class="sub">pcs batik</div></div>
+      <div class="stat paid"><div class="lbl">Uang Masuk (Lunas)</div><div class="val" id="stPaid">Rp 0</div><div class="sub" id="stPaidSub">dari pesanan lunas</div></div>
+      <div class="stat unpaid"><div class="lbl">Belum Lunas</div><div class="val" id="stUnpaid">Rp 0</div><div class="sub" id="stUnpaidSub">menunggu pembayaran</div></div>
+      <div class="stat"><div class="lbl">Total Nilai Penjualan</div><div class="val" id="stAll">Rp 0</div><div class="sub" id="stAllSub">semua pesanan</div></div>
+    </div>
+
+    <div class="dashgrid">
+      <div class="card">
+        <h2>📊 Penjualan per Ukuran</h2>
+        <div id="sizeChart"></div>
+      </div>
+      <div class="card">
+        <h2>🗺️ Peta Sebaran Pembeli</h2>
+        <div id="map"></div>
+        <div class="maphint" id="mapHint">Memuat peta…</div>
+      </div>
+    </div>
+
+
+    <!-- ========== PENGATURAN ========== -->
+    <div id="viewSettings" style="display:none">
+      <div class="card" style="max-width:620px;margin:0 auto">
+        <h2>⚙️ Pengaturan Toko</h2>
+        <p class="mut" style="margin-top:-6px">Disimpan di sheet <b>Pengaturan</b> Google Sheet — bisa diubah kapan saja tanpa edit file.</p>
+        <label for="setWa" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Nomor WhatsApp Admin</label>
+        <input id="setWa" placeholder="6281234567890" style="width:100%">
+        <div class="hint">Format 628xxxxxxxxxx (tanpa + dan tanpa spasi). Setelah dibeli, tombol <b>Kirim Notifikasi ke Admin via WhatsApp</b> muncul di halaman pemesan.</div>
+
+        <label for="setSheet" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Link Google Sheet (untuk ditampilkan)</label>
+        <input id="setSheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" style="width:100%">
+        <div class="hint">Tempel link sheet milikmu. Kalau diisi, halaman pemesan menampilkan tombol <b>Lihat Google Sheet</b>.</div>
+
+        <label for="setHarga" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Harga per pcs (Rp)</label>
+        <input id="setHarga" type="number" min="0" step="1000" style="width:100%">
+
+        <label for="setCatatan" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Catatan halaman</label>
+        <input id="setCatatan" placeholder="mis. Hubungi admin untuk info stok" style="width:100%">
+
+        <div class="row-actions" style="margin-top:18px">
+          <button class="btn btn-primary" id="btnSaveSet">💾 Simpan Pengaturan</button>
+          <button class="btn btn-ghost" id="btnReloadSet">↻ Muat ulang</button>
+          <button class="btn btn-ghost" id="btnTestSet">🔌 Tes koneksi</button>
+        </div>
+        <div class="hint" id="setMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <!-- ========== DAFTAR PESANAN ========== -->
+    <div class="card">
+      <h2>🧾 Daftar Pesanan</h2>
+      <div class="bar">
+        <input id="q" placeholder="Cari nama / no. pesanan / resi / kota…" style="flex:1;min-width:200px">
+        <select id="filter">
+          <option value="">Semua status</option>
+          <option>Menunggu Pembayaran</option>
+          <option>Bukti Terkirim</option>
+          <option>Diproses (Packing)</option>
+          <option>Dikirim</option>
+          <option>Selesai</option>
+        </select>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr>
+            <th>No. Pesanan</th><th>Nama Pemesan</th><th>Ukuran</th><th>Total</th>
+            <th>Status</th><th>No. Resi</th><th>Aksi</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty" style="display:none">Belum ada pesanan.</div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETAIL + PROSES -->
+<div class="modal" id="modal">
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1 id="mTitle" style="font-size:18px">Detail Pesanan</h1>
+      <button class="btn btn-ghost btn-sm" id="mClose">✕</button>
+    </div>
+    <div class="kv" id="mKv"></div>
+    <div id="mBukti" style="margin:8px 0"></div>
+
+    <label class="mut" style="font-weight:600">No. Resi Pengiriman</label>
+    <input id="mResi" placeholder="Contoh: JP1234567890" style="width:100%;margin:5px 0 8px">
+    <label class="mut" style="font-weight:600">Kurir / Ekspedisi</label>
+    <input id="mKurir" placeholder="JNE / J&T / SiCepat / Pos" style="width:100%;margin:5px 0 10px">
+
+    <div class="row-actions">
+      <button class="btn btn-warn btn-sm" id="btnPack">Tandai Dipacking</button>
+      <button class="btn btn-ok btn-sm" id="btnShip">Tandai Dikirim</button>
+      <button class="btn btn-primary btn-sm" id="btnDone">Tandai Selesai</button>
+    </div>
+    <p class="hint" style="margin-top:8px">Status tersimpan ke Google Sheet secara langsung.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

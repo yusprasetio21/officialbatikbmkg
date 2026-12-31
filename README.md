@@ -1,0 +1,108 @@
+# Beli Batik BMKG
+
+Aplikasi pemesanan batik **HTML + vanilla JS** (tanpa framework, tanpa build tool).
+Data langsung masuk ke **Google Sheet** lewat Google Apps Script; bukti bayar masuk Google Drive.
+Ada halaman **admin** untuk proses packing + input no. resi, dan **tracking** untuk pemesan.
+
+## Struktur folder
+
+```
+admin/belibatikbmkg/
+├── index.html      → halaman pemesan (+ form "Cek Status Pesanan")
+├── admin.html      → halaman admin (kelola status, input resi)
+├── config.js       → pengaturan (URL, token, harga, ukuran)
+├── app.js          → logika pemesan (hitung total, kirim, upload bukti, tracking)
+├── admin.js        → logika admin
+├── Code.gs         → backend Google Apps Script (tempel di Sheet)
+├── worker.js       → Cloudflare Worker untuk upload foto bukti bayar ke Google Drive
+├── vercel.json     → konfigurasi deploy Vercel (statis, /admin → admin.html)
+└── README.md
+```
+
+## Fitur
+
+- Form pemesanan: nama, no. HP, alamat pengiriman lengkap, catatan
+- **Ukuran custom**: `L 3 pcs`, `XL 2 pcs`, `M 1 pcs` (bebas berapa baris)
+- **Total bayar** otomatis (total pcs × harga satuan)
+- Setelah **Kirim Pesanan** → dapat **No. Pesanan** (`BB-20261230-0001`)
+- **Upload bukti bayar** → tercatat di Sheet, status `Bukti Terkirim`
+- **Cek Status Pesanan** (tracking publik) — input No. Pesanan → lihat status + no. resi
+- **Admin** (`/admin`): daftar pesanan, filter status, tombol
+  `Tandai Dipacking` → `Tandai Dikirim` (wajib isi no. resi + kurir) → `Tandai Selesai`
+- Sheet **rapi**: 1 baris per pesanan (15 kolom) + sheet `DetailUkuran`
+
+## Alur status
+
+```
+Menunggu Pembayaran → Bukti Terkirim → Diproses (Packing) → Dikirim (ada resi) → Selesai
+   (pemesan kirim      (pemesan upload      (admin)              (admin)            (admin)
+    pesanan)            bukti bayar)
+```
+
+## Langkah setup
+
+### 1. Google Sheet + Apps Script
+
+1. Buat spreadsheet baru, mis. `Pesanan Batik BMKG`
+2. **Extensions → Apps Script** → hapus default → tempel seluruh isi `Code.gs`
+3. Ganti dua baris ini:
+   - `var SECRET = "ganti-token-rahasia";` → token rahasia buatan sendiri
+   - `var ADMIN_TOKEN = "admin-batik-123";` → token admin (untuk admin.html)
+4. **Deploy → New deployment → Web app**
+   - Execute as: **Me** → Who has access: **Anyone**
+5. Copy URL yang berakhiran `/exec`
+
+### 2. Isi `config.js`
+
+```js
+WEB_APP_URL: "https://script.google.com/macros/s/…/exec",
+SECRET: "token-yang-sama-dengan-Code.gs",
+ADMIN_TOKEN: "admin-batik-123",
+HARGA_SATUAN: 150000,
+UPLOAD_URL: "https://nama-worker.workers.dev",
+```
+
+### 3. (Opsional, upload bukti bayar) Cloudflare Worker
+
+1. Google Cloud Console → enable **Google Drive API** → buat **Service Account** → unduh JSON key
+2. Buat folder Drive → Share ke `client_email` service account sebagai Editor
+3. `wrangler deploy worker.js` → set secret:
+   ```bash
+   wrangler secret put GOOGLE_PRIVATE_KEY
+   wrangler secret put DRIVE_FOLDER_ID
+   wrangler secret put GOOGLE_CLIENT_EMAIL
+   wrangler secret put UPLOAD_SECRET
+   ```
+4. Copy URL worker ke `UPLOAD_URL`
+
+> Tanpa worker, pesanan tetap masuk Sheet; hanya upload bukti yang menampilkan error.
+
+### 4. Deploy ke Vercel
+
+Folder ini **statis** (HTML/JS), jadi cukup drag-and-drop ke Vercel:
+
+```bash
+cd admin/belibatikbmkg
+npx vercel        # pertama kali: login + pilih scope
+npx vercel --prod # deploy production
+```
+
+Atau lewat dashboard Vercel → Add New → Project → upload folder ini.
+
+Setelah deploy:
+- Halaman pemesan: `https://nama-proyek.vercel.app/`
+- Halaman admin: `https://nama-proyek.vercel.app/admin` (login token admin)
+
+## Kolom sheet "Pesanan"
+
+| No. Pesanan | Waktu | Nama Pemesan | No. HP | Alamat | Detail Ukuran | Total Pcs | Harga Satuan | Total Bayar | Catatan | Status | Link Bukti Bayar | No. Resi | Kurir | Keterangan |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+Sheet `DetailUkuran`: `No. Pesanan`, `Ukuran`, `Jumlah (pcs)`, `Subtotal` (rekap produksi).
+
+## Catatan keamanan
+
+- `SECRET` & `ADMIN_TOKEN` ada di `config.js` (terlihat di browser). Cukup untuk
+  pencegah spam ringan, **bukan** keamanan penuh. Admin memakai token sendiri.
+- Tracking publik hanya menampilkan: no. pesanan, nama, ukuran, total, alamat,
+  status, resi, kurir, link bukti — **tanpa** no. HP.

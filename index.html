@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beli Batik BMKG — DWP BMKG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#faf7f2; --paper:#ffffff; --ink:#221c17; --mut:#7a6f66; --line:#e7dfd5;
+    --gold:#b8863b; --gold-d:#9a6f2c; --brown:#4a3728; --soft:#f4efe8;
+    --ok:#2f7d5b; --err:#c0392b; --shadow:0 10px 30px rgba(74,55,40,.10);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+
+  /* ---------- TOPBAR ---------- */
+  .nav{position:sticky;top:0;z-index:20;background:rgba(250,247,242,.93);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+  .brand .mark{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#d9b168,var(--gold) 60%,var(--gold-d));display:grid;place-items:center;color:#fff;font-weight:800;font-family:"Playfair Display",serif;box-shadow:inset 0 0 0 3px #ffffff22}
+  .brand b{font-family:"Playfair Display",serif;font-size:19px;letter-spacing:.2px}
+  .brand small{display:block;color:var(--mut);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
+  .nav-links{display:flex;gap:22px;font-size:13px;font-weight:600;color:var(--mut);align-items:center}
+  .nav-links a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
+  .nav-links a:hover{color:var(--ink);border-color:var(--gold)}
+  .nav-links a.mini-admin{font-size:11.5px;color:#b3a79b;border:0;padding:4px 8px;border-radius:8px}
+  .nav-links a.mini-admin:hover{background:var(--soft);color:var(--mut)}
+  @media(max-width:760px){.nav-links a:not(.mini-admin){display:none}}
+
+  /* ---------- HERO ---------- */
+  .hero{padding:52px 0 34px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+  @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:34px}}
+  .kicker{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .hero h1{font-family:"Playfair Display",serif;font-size:clamp(34px,5vw,54px);line-height:1.08;margin:12px 0 14px;font-weight:600}
+  .hero p{color:var(--mut);font-size:15.5px;max-width:460px;margin:0 0 22px}
+  .hero .price{display:inline-flex;align-items:baseline;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:9px 18px;box-shadow:var(--shadow)}
+  .hero .price b{font-family:"Playfair Display",serif;font-size:26px;color:var(--brown)}
+  .hero .price span{color:var(--mut);font-size:12px}
+  .hero .cta{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
+  .art{position:relative;height:320px;border-radius:24px;overflow:hidden;background:#efe6d8;border:1px solid var(--line);box-shadow:var(--shadow)}
+  .art::before{content:"";position:absolute;inset:0;background:
+    repeating-linear-gradient(45deg,rgba(74,55,40,.10) 0 8px,transparent 8px 18px),
+    repeating-linear-gradient(-45deg,rgba(184,134,59,.22) 0 6px,transparent 6px 20px),
+    radial-gradient(circle at 20% 25%,rgba(184,134,59,.35),transparent 45%),
+    radial-gradient(circle at 80% 75%,rgba(74,55,40,.22),transparent 45%),#f1e8da}
+  .art .badge{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:12px;box-shadow:var(--shadow)}
+  .art .badge b{display:block;font-family:"Playfair Display",serif;font-size:16px}
+
+  /* ---------- SECTION ---------- */
+  .section{padding:26px 0 8px}
+  .section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+  .section-head h2{font-family:"Playfair Display",serif;font-size:26px;margin:0;font-weight:600}
+  .section-head .tag{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+
+  /* ---------- TRACKING ---------- */
+  .track{display:flex;gap:10px;flex-wrap:wrap}
+  .track input{flex:1;min-width:220px}
+  .track-info{display:none;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+  .tin{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13.5px}
+  .tin b{color:var(--mut);font-weight:600}
+  .tstep{display:flex;align-items:center;gap:10px;font-size:13px;margin:7px 0;color:var(--mut)}
+  .tstep i{width:10px;height:10px;border-radius:50%;background:#e2d9cc;display:inline-block;flex:0 0 auto}
+  .tstep.done{color:var(--ink)}
+  .tstep.done i{background:var(--ok)}
+  .tstep.cur i{background:var(--gold);box-shadow:0 0 0 5px rgba(184,134,59,.22)}
+  .tresi{margin-top:10px;font-size:13.5px}
+  .tresi code{background:var(--soft);border:1px solid var(--line);padding:3px 9px;border-radius:8px;font-size:14px;letter-spacing:.6px}
+
+  /* ---------- FORM ---------- */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  @media(max-width:860px){.form-grid{grid-template-columns:1fr}}
+  .step-tag{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:10px}
+  .step-tag span{width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;font-size:11px;letter-spacing:0}
+  h3{font-family:"Playfair Display",serif;font-size:21px;margin:0 0 16px;font-weight:600}
+  label{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin:14px 0 6px}
+  input,textarea,select{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink);font-size:14px;font-family:Inter,system-ui,sans-serif;outline:none;transition:.15s}
+  input:focus,textarea:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,134,59,.16)}
+  input::placeholder,textarea::placeholder{color:#b3a79b}
+  textarea{resize:vertical;min-height:84px}
+  .ukuran-row{display:grid;grid-template-columns:1fr 110px 42px;gap:8px;align-items:center;margin-bottom:8px}
+  .btn{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:14px;font-family:inherit;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--brown);color:#fff}
+  .btn-primary:hover{background:#3a2b1f}
+  .btn-gold{background:linear-gradient(135deg,#c9963f,var(--gold-d));color:#fff}
+  .btn-gold:hover{filter:brightness(1.06)}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold-d)}
+  .btn-del{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:12px;height:46px;font-size:18px;cursor:pointer}
+  .btn-del:hover{border-color:var(--err);color:var(--err)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .add{width:100%;margin-top:2px}
+  .total{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:16px;margin-top:16px;padding:14px 16px}
+  .total .lbl{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+  .total .val{font-family:"Playfair Display",serif;font-size:26px;font-weight:700;color:var(--brown)}
+  .total .val.sm{font-size:16px;font-family:Inter,system-ui,sans-serif;font-weight:700}
+  .hint{font-size:12px;color:var(--mut);margin-top:7px}
+  .err{color:var(--err);font-size:12.5px;margin-top:7px;display:none;font-weight:600}
+  .ok{color:var(--ok);font-size:12.5px;margin-top:7px;display:none;font-weight:600}
+  .drop{border:1.5px dashed #d8cbb9;border-radius:14px;padding:20px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer;background:var(--soft);transition:.15s}
+  .drop:hover{border-color:var(--gold);background:#faf5ec}
+  .drop.has{border-color:var(--ok);color:var(--ink)}
+  .drop img{max-width:100%;max-height:220px;border-radius:10px;margin-top:10px;border:1px solid var(--line)}
+  .steps{font-size:12.5px;color:var(--mut);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+  .sep{border:0;border-top:1px solid var(--line);margin:22px 0}
+
+  /* ---------- FOOTER ---------- */
+  footer{margin-top:44px;border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);font-size:12.5px}
+  footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+  footer a{text-decoration:none;font-weight:600}
+  footer a.mini-admin{color:#c2b6aa;font-weight:500}
+
+  /* ---------- TOAST ---------- */
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#2a2018;color:#fff;padding:13px 18px;border-radius:14px;font-size:14px;transition:.25s;z-index:99;max-width:92vw;box-shadow:0 14px 34px rgba(0,0,0,.25)}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast.bad{background:var(--err)}
+  .toast.good{background:var(--ok)}
+  .spinner{width:16px;height:16px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <span class="mark">B</span>
+      <span><b id="judulApp">Beli Batik BMKG</b><small>DWP BMKG</small></span>
+    </a>
+    <div class="nav-links">
+      <a href="#produk">Produk</a>
+      <a href="#lacak">Lacak Pesanan</a>
+      <a href="#pesan">Pesan Sekarang</a>
+      <a href="admin.html" class="mini-admin">Admin</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <!-- HERO -->
+  <section class="hero" id="produk">
+    <div>
+      <div class="kicker">Koleksi Meteo · Batik BMKG</div>
+      <h1>Batik seragam dengan <em style="color:var(--gold);font-style:normal">sentuhan khas</em></h1>
+      <p id="descHero">Kain batik printing premium, nyaman dipakai harian &amp; seragam. Pesan custom ukuran — data langsung masuk ke admin.</p>
+      <div class="price"><b id="hargaHero">Rp 0</b><span>per pcs</span></div>
+      <div class="cta">
+        <a class="btn btn-gold" href="#pesan" style="text-decoration:none">Pesan Sekarang</a>
+        <a class="btn btn-ghost" href="#lacak" style="text-decoration:none">Lacak Pesanan</a>
+      </div>
+    </div>
+    <div class="art" aria-hidden="true">
+      <div class="badge"><b>Handmade Print</b>Nyaman · Premium · Seragam</div>
+    </div>
+  </section>
+
+  <!-- FORM (utama — pembeli langsung di sini) -->
+  <section class="section" id="pesan">
+    <div class="section-head">
+      <div><div class="tag">Formulir Pesanan</div><h2>Pesan batik sekarang</h2></div>
+    </div>
+
+    <form id="form" class="form-grid" autocomplete="off" novalidate>
+      <!-- KIRI -->
+      <div class="card">
+        <div class="step-tag"><span>1</span> Data Pemesan</div>
+        <h3>Nama &amp; alamat pengiriman</h3>
+
+        <label for="nama">Nama Pemesan *</label>
+        <input id="nama" name="nama" placeholder="Contoh: Budi Santoso" required>
+
+        <label for="hp">No. HP / WhatsApp *</label>
+        <input id="hp" name="hp" inputmode="tel" placeholder="08xxxxxxxxxx" required>
+
+        <label for="alamat">Alamat Pengiriman Lengkap *</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-bottom:8px">
+          <button type="button" class="btn btn-ghost" id="btnPickLoc" style="padding:9px 12px;font-size:12.5px">Pilih lokasi di peta</button>
+          <button type="button" class="btn btn-ghost" id="btnLoc" style="padding:9px 12px;font-size:12.5px">Lokasi saya</button>
+        </div>
+        <div id="locMap" style="height:220px;border-radius:12px;border:1px solid var(--line);overflow:hidden;display:none;margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px;align-items:flex-start">
+          <textarea id="alamat" name="alamat" placeholder="Jalan, No. rumah, RT/RW, Kelurahan, Kecamatan, Kota, Kode Pos" required style="flex:1"></textarea>
+          </div>
+        <div class="hint" id="locInfo" style="margin-top:6px">Klik <b>📍 Lokasi</b> untuk mendeteksi kota kamu otomatis (perkiraan dari IP).</div>
+
+        <label for="catatan">Catatan (opsional)</label>
+        <input id="catatan" name="catatan" placeholder="Contoh: kirim sore, ukuran agak longgar">
+      </div>
+
+      <!-- KANAN -->
+      <div class="card">
+        <div class="step-tag"><span>2</span> Pesanan &amp; Ukuran</div>
+        <h3>Pilih ukuran &amp; jumlah</h3>
+
+        <div id="ukuranList"></div>
+        <button type="button" class="btn btn-ghost add" id="addUkuran">+ Tambah baris ukuran</button>
+        <div class="hint" id="hintMin">Total pcs minimal 1.</div>
+
+        <div class="total">
+          <div>
+            <div class="lbl">Total Pcs</div>
+            <div class="val sm" id="totalPcs">0 pcs</div>
+          </div>
+          <div style="text-align:right">
+            <div class="lbl">Total Bayar</div>
+            <div class="val" id="totalBayar">Rp 0</div>
+          </div>
+        </div>
+
+        <hr class="sep">
+
+        <div class="step-tag"><span>3</span> Bukti Pembayaran</div>
+        <h3>Upload bukti bayar</h3>
+        <div class="steps" id="stepsInfo">
+          Setelah menekan <b>Kirim Pesanan</b>, kamu akan mendapatkan nomor pesanan &amp; total bayar.
+          Lalu upload bukti transfer di sini dan tekan <b>Kirim Bukti</b>.
+        </div>
+
+        <div class="drop" id="drop">
+          <div id="dropText">Ketuk / klik untuk memilih foto bukti bayar</div>
+          <input type="file" id="bukti" accept="image/*" hidden>
+        </div>
+        <div class="err" id="errBukti">Bukti bayar wajib dipilih.</div>
+
+        <button type="submit" class="btn btn-gold" id="btnKirim" style="width:100%;margin-top:16px">Kirim Pesanan</button>
+        <a id="waNotif" class="btn btn-ghost" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:10px;display:none;text-decoration:none">📲 Kirim Notifikasi ke Admin via WhatsApp</a>
+        <div class="hint" id="setelahKirim"></div>
+        <div class="err" id="errForm"></div>
+        <div class="ok" id="okMsg"></div>
+      </div>
+    </form>
+  </section>
+
+  <!-- TRACKING (di bawah form) -->
+  <section class="section" id="lacak">
+    <div class="section-head">
+      <div><div class="tag">Sudah pesan?</div><h2>Lacak pesanan kamu</h2></div>
+    </div>
+    <div class="card">
+      <div class="track">
+        <input id="trackNo" placeholder="Masukkan No. Pesanan (contoh: BB-20261230-0001)">
+        <button class="btn btn-primary" type="button" id="btnTrack">Lacak</button>
+      </div>
+      <div class="err" id="trackErr"></div>
+      <div class="track-info" id="trackInfo"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="tahun"></span> Beli Batik BMKG · DWP BMKG</span>
+    <span><a href="admin.html" class="mini-admin">Admin</a></span>
+  </div>
+</footer>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
