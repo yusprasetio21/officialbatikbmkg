@@ -325,7 +325,7 @@
         found++;
         const m = L.circleMarker([geo.lat, geo.lon], {
           radius: 7 + Math.min(18, data.pcs * 0.45),
-          color: "#0e4f3e", weight: 2, fillColor: "#198754", fillOpacity: 0.42
+          color: "#1a5f7d", weight: 2, fillColor: "#4da3d4", fillOpacity: 0.42
         });
         m.bindPopup(
           "<b>" + esc(kota) + "</b><br>" +
@@ -544,7 +544,7 @@
       '<b>No. HP</b><span class="mono">' + (esc(r.hp) || '—') + '</span>' +
       '<b>Alamat</b><span>' + esc(r.alamat) + '</span>' +
       '<b>Kota / Kirim</b><span>' + esc(lk.kota || "—") + (r.metode ? ' · ' + esc(r.metode) : '') + '</span>' +
-      (lk.lat ? '<b>Koordinat</b><span><a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#0f4c81;font-weight:600">Buka Google Maps ↗</a></span>' : '') +
+      (lk.lat ? '<b>Koordinat</b><span><a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#1a5f7d;font-weight:600">Buka Google Maps ↗</a></span>' : '') +
       '<b>Produk</b><span>' + esc(r.detail || r.ukuran) + ' (' + r.pcs + ' pcs' + (r.bonus ? ' + ' + r.bonus + ' bonus' : '') + ')</span>' +
       '<b>Total Bayar</b><span class="money">' + totalLine + '</span>' +
       '<b>Transfer</b><span>' + (esc(r.nama_tf) || '—') + (r.bank_tf ? ' · <b>' + esc(r.bank_tf) + '</b>' : '') + '</span>' +
@@ -818,12 +818,197 @@
     box.appendChild(grid);
   }
 
+  /* ---------- BANNER & PRODUK HITS (SLIDER) ---------- */
+  const SLIDER_KEY = "batik_hero_slides";
+  let slidesState = [];
+
+  function defaultSlides() {
+    if (Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length) {
+      return C.HERO_SLIDES.map((s) => Object.assign({ aktif: true }, s));
+    }
+    return [
+      { badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium yang halus dan nyaman.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }
+    ];
+  }
+
+  function loadLocalSlides() {
+    try {
+      const raw = localStorage.getItem(SLIDER_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) return arr;
+      }
+    } catch (e) {}
+    return defaultSlides();
+  }
+
+  function renderSlidesEditor() {
+    const box = $("slidesList");
+    if (!box) return;
+    box.innerHTML = "";
+    const prodList = Array.isArray(C.PRODUK) ? C.PRODUK : [];
+
+    if (!slidesState.length) {
+      box.innerHTML = '<div class="empty">Belum ada slide. Klik <b>+ Tambah Slide</b> untuk membuat.</div>';
+      return;
+    }
+
+    slidesState.forEach((s, idx) => {
+      const item = document.createElement("div");
+      item.className = "sl-item";
+
+      const head = document.createElement("div");
+      head.className = "sl-head";
+      head.innerHTML = '<div class="sl-title-tag">Slide ' + (idx + 1) + ' ' +
+        (s.aktif !== false ? '<span class="pill p-paid">Aktif</span>' : '<span class="pill p-cancel">Nonaktif</span>') +
+        '</div>';
+
+      const tools = document.createElement("div");
+      tools.className = "row-actions";
+      tools.style.marginTop = "0";
+
+      const btnUp = document.createElement("button");
+      btnUp.type = "button"; btnUp.className = "btn btn-ghost btn-sm"; btnUp.textContent = "↑";
+      btnUp.disabled = idx === 0;
+      btnUp.onclick = () => {
+        const tmp = slidesState[idx - 1]; slidesState[idx - 1] = slidesState[idx]; slidesState[idx] = tmp;
+        renderSlidesEditor();
+      };
+
+      const btnDn = document.createElement("button");
+      btnDn.type = "button"; btnDn.className = "btn btn-ghost btn-sm"; btnDn.textContent = "↓";
+      btnDn.disabled = idx === slidesState.length - 1;
+      btnDn.onclick = () => {
+        const tmp = slidesState[idx + 1]; slidesState[idx + 1] = slidesState[idx]; slidesState[idx] = tmp;
+        renderSlidesEditor();
+      };
+
+      const btnToggle = document.createElement("button");
+      btnToggle.type = "button"; btnToggle.className = "btn btn-ghost btn-sm";
+      btnToggle.textContent = s.aktif !== false ? "Nonaktifkan" : "Aktifkan";
+      btnToggle.onclick = () => { s.aktif = (s.aktif === false); renderSlidesEditor(); };
+
+      const btnDel = document.createElement("button");
+      btnDel.type = "button"; btnDel.className = "btn btn-err btn-sm"; btnDel.textContent = "Hapus";
+      btnDel.onclick = () => { slidesState.splice(idx, 1); renderSlidesEditor(); };
+
+      tools.append(btnUp, btnDn, btnToggle, btnDel);
+      head.appendChild(tools);
+
+      const grid = document.createElement("div");
+      grid.className = "sl-grid";
+
+      const mkField = (lbl, val, onCh, ph) => {
+        const wrap = document.createElement("div");
+        const l = document.createElement("label");
+        l.className = "field-lbl"; l.style.marginTop = "4px"; l.textContent = lbl;
+        const inp = document.createElement("input");
+        inp.style.width = "100%"; inp.value = val || ""; inp.placeholder = ph || "";
+        inp.oninput = () => onCh(inp.value);
+        wrap.append(l, inp);
+        return wrap;
+      };
+
+      const prodWrap = document.createElement("div");
+      const pl = document.createElement("label");
+      pl.className = "field-lbl"; pl.style.marginTop = "4px"; pl.textContent = "Produk Terkait (foto & harga otomatis)";
+      const sel = document.createElement("select");
+      sel.style.width = "100%";
+      const o0 = document.createElement("option");
+      o0.value = ""; o0.textContent = "-- Info umum (tanpa produk) --";
+      sel.appendChild(o0);
+      prodList.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.kode; o.textContent = p.nama + " (" + p.kode + ")";
+        sel.appendChild(o);
+      });
+      sel.value = s.kode || "";
+      sel.onchange = () => { s.kode = sel.value; };
+      prodWrap.append(pl, sel);
+
+      grid.append(
+        mkField("Badge / Label", s.badge, (v) => { s.badge = v; }, "mis. Best Seller / Promo Khusus"),
+        mkField("Judul Slide", s.title, (v) => { s.title = v; }, "mis. Kain Batik DWP BMKG 3M"),
+        prodWrap,
+        mkField("Teks Tombol (CTA)", s.cta, (v) => { s.cta = v; }, "mis. Pesan Sekarang")
+      );
+
+      const descWrap = document.createElement("div");
+      descWrap.style.marginTop = "6px";
+      const dl = document.createElement("label");
+      dl.className = "field-lbl"; dl.style.marginTop = "4px"; dl.textContent = "Deskripsi Singkat";
+      const dt = document.createElement("input");
+      dt.style.width = "100%"; dt.value = s.desc || "";
+      dt.placeholder = "Penjelasan singkat yang elegan (1–2 kalimat)";
+      dt.oninput = () => { s.desc = dt.value; };
+      descWrap.append(dl, dt);
+
+      item.append(head, grid, descWrap);
+      box.appendChild(item);
+    });
+  }
+
+  async function muatBannerEditor() {
+    $("slideMsg").textContent = "Memuat data slider…";
+    slidesState = loadLocalSlides();
+    if (!cekKonfigurasi()) {
+      try {
+        const out = await api({ aksi: "getSettingsAdmin" });
+        if (out.slider_json) {
+          const parsed = JSON.parse(out.slider_json);
+          if (Array.isArray(parsed) && parsed.length) {
+            slidesState = parsed;
+            localStorage.setItem(SLIDER_KEY, out.slider_json);
+          }
+        }
+        $("slideMsg").textContent = "Siap diedit. Klik 'Simpan Slider' untuk menerapkan ke halaman pemesan.";
+      } catch (e) {
+        $("slideMsg").textContent = "Menampilkan data lokal (" + (e.message || e) + ").";
+      }
+    } else {
+      $("slideMsg").textContent = "Mode pratinjau lokal (hubungkan URL /exec di Pengaturan agar tersimpan ke Google Sheet).";
+    }
+    renderSlidesEditor();
+  }
+
+  if ($("btnAddSlide")) $("btnAddSlide").onclick = () => {
+    slidesState.push({
+      badge: "Koleksi Pilihan",
+      title: "Judul Produk / Promo",
+      desc: "Deskripsi singkat mengenai produk atau penawaran spesial DWP BMKG.",
+      kode: "",
+      cta: "Lihat Katalog",
+      aktif: true
+    });
+    renderSlidesEditor();
+  };
+
+  if ($("btnSaveSlides")) $("btnSaveSlides").onclick = async () => {
+    const jsonStr = JSON.stringify(slidesState);
+    localStorage.setItem(SLIDER_KEY, jsonStr);
+    if (cekKonfigurasi()) {
+      $("slideMsg").textContent = "✓ Tersimpan lokal di browser ini (hubungkan Google Sheet agar tampil untuk semua pembeli).";
+      toast("Slider tersimpan lokal ✓", "good");
+      return;
+    }
+    try {
+      $("slideMsg").textContent = "Menyimpan ke Google Sheet…";
+      await api({ aksi: "saveSettings", pengaturan: { slider_json: jsonStr } });
+      $("slideMsg").textContent = "✓ Tersimpan ke tab Pengaturan! Halaman pemesan langsung ikut berubah.";
+      toast("Slider berhasil disimpan ✓", "good");
+    } catch (e) {
+      $("slideMsg").textContent = "Gagal simpan ke Sheet: " + (e.message || e);
+      toast("Gagal simpan slider", "bad");
+    }
+  };
+
   /* ---------- navigasi sidebar ---------- */
   const VIEW_META = {
-    dash:  { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
-    foto:  { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
-    sheet: { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
-    set:   { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
+    dash:   { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
+    foto:   { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
+    banner: { title: "Banner & Produk Hits", sub: "Atur slider utama bergaya butik di halaman pemesan" },
+    sheet:  { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
+    set:    { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
   };
 
   function closeMobileDrawer() {
@@ -835,11 +1020,13 @@
     activeView = v;
     $("viewDash").style.display = v === "dash" ? "" : "none";
     $("viewFoto").style.display = v === "foto" ? "" : "none";
+    if ($("viewBanner")) $("viewBanner").style.display = v === "banner" ? "" : "none";
     $("viewSheet").style.display = v === "sheet" ? "" : "none";
     $("viewSettings").style.display = v === "set" ? "" : "none";
 
     $("tabDash").classList.toggle("active", v === "dash");
     $("tabFoto").classList.toggle("active", v === "foto");
+    if ($("tabBanner")) $("tabBanner").classList.toggle("active", v === "banner");
     $("tabSheet").classList.toggle("active", v === "sheet");
     $("tabSet").classList.toggle("active", v === "set");
 
@@ -859,6 +1046,7 @@
 
   $("tabDash").onclick = () => { showView("dash"); load(); };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };
+  if ($("tabBanner")) $("tabBanner").onclick = () => { showView("banner"); muatBannerEditor(); };
   $("tabSheet").onclick = () => { showView("sheet"); renderSheetEmbed(false); };
   $("tabSet").onclick = () => { showView("set"); muatPengaturan(); };
   $("btnBannerSet").onclick = () => { showView("set"); muatPengaturan(); };
@@ -1005,6 +1193,7 @@
 
   $("btnRefresh").onclick = () => {
     if (activeView === "foto") renderFotoProduk();
+    else if (activeView === "banner") muatBannerEditor();
     else if (activeView === "sheet") renderSheetEmbed(true);
     else if (activeView === "set") muatPengaturan();
     else load();

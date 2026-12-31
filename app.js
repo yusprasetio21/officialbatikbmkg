@@ -85,7 +85,7 @@
       }
 
       const promo = (String(p.kode || "").toUpperCase() === String(BONUS.kode || "").toUpperCase() && BONUS.minQty > 0)
-        ? '<div class="p-size" style="background:#e6f3ec;border-color:#b9dfca;color:#1f6a49">Promo: beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
+        ? '<div class="p-size" style="background:#eefbf5;border-color:#b8e5cf;color:#167953">Promo: beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
         : "";
 
       const body = document.createElement("div");
@@ -152,9 +152,161 @@
 
       renderHargaHero();
       renderKatalog();
+      renderHeroSlider();
       initCarousel();
       refreshSemuaBaris();
     } catch (e) { /* tetap pakai fallback config.js */ }
+  }
+
+  /* ---------- 1e. Boutique Hero Spotlight Slider ---------- */
+  const SLIDER_KEY = "batik_hero_slides";
+  let HERO_SLIDES = Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length
+    ? C.HERO_SLIDES.slice()
+    : [
+        { badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium yang halus dan nyaman.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }
+      ];
+  let scIdx = 0, scTimer = null, scProg = 0, scPaused = false;
+  const SC_DURATION = 5200;
+
+  function activeHeroSlides() {
+    const arr = HERO_SLIDES.filter((s) => s && s.aktif !== false);
+    return arr.length ? arr : HERO_SLIDES.slice(0, 1);
+  }
+
+  function renderHeroSlider() {
+    const track = $("scTrack"), dots = $("scDots"), box = $("heroShowcase");
+    if (!track || !dots || !box) return;
+    const slides = activeHeroSlides();
+    if (!slides.length) return;
+    if (scIdx >= slides.length) scIdx = 0;
+
+    track.innerHTML = "";
+    dots.innerHTML = "";
+
+    slides.forEach((s, i) => {
+      const p = s.kode ? produkByKode(s.kode) : null;
+      const el = document.createElement("article");
+      el.className = "sc-slide" + (i === scIdx ? " active" : "");
+
+      const media = document.createElement("div");
+      media.className = "sc-media";
+      if (p && p.gambar) {
+        const im = document.createElement("img");
+        im.className = "sc-photo"; im.src = p.gambar; im.alt = p.nama || s.title;
+        media.appendChild(im);
+      } else {
+        media.innerHTML =
+          '<div class="sc-placeholder">' +
+            '<div class="sc-logo-ring"><img src="assets/logo.png" alt="DWP BMKG"></div>' +
+            '<span>' + esc(p ? p.kode : "DWP BMKG COLLECTION") + '</span>' +
+          '</div>';
+      }
+
+      const b = document.createElement("div");
+      b.className = "sc-badge";
+      b.textContent = s.badge || "Pilihan Resmi";
+      const ix = document.createElement("div");
+      ix.className = "sc-index";
+      ix.textContent = String(i + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
+      media.append(b, ix);
+
+      const body = document.createElement("div");
+      body.className = "sc-body";
+      const priceHtml = p
+        ? '<div class="sc-price">' + rp(p.harga) +
+          '<small>' + (isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis")) + '</small></div>'
+        : '<div class="sc-price" style="font-size:13.5px;color:var(--sage)">Koleksi Resmi<small>DWP BMKG</small></div>';
+
+      body.innerHTML =
+        '<div><h3>' + esc(s.title || (p ? p.nama : "Official Batik BMKG")) + '</h3>' +
+        '<p>' + esc(s.desc || (p ? p.deskripsi : "")) + '</p></div>';
+
+      const foot = document.createElement("div");
+      foot.className = "sc-foot";
+      foot.innerHTML = priceHtml;
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "sc-cta";
+      btn.textContent = s.cta || "Pesan Sekarang";
+      btn.onclick = () => {
+        if (p && (isUnlimited(p) || Number(p.stok) > 0)) {
+          tambahProduk(p.kode);
+          toast("Ditambahkan: " + p.nama, "good");
+          const tgt = document.getElementById("pesan");
+          if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          const tgt = document.getElementById("katalog");
+          if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      };
+      foot.appendChild(btn);
+      body.appendChild(foot);
+
+      el.append(media, body);
+      track.appendChild(el);
+
+      const d = document.createElement("button");
+      d.type = "button";
+      d.className = i === scIdx ? "on" : "";
+      d.setAttribute("aria-label", "Slide " + (i + 1));
+      d.onclick = () => goSlide(i);
+      dots.appendChild(d);
+    });
+
+    startSlideTimer();
+  }
+
+  function goSlide(n) {
+    const slides = activeHeroSlides();
+    if (!slides.length) return;
+    scIdx = (n + slides.length) % slides.length;
+    scProg = 0;
+    const allS = document.querySelectorAll("#scTrack .sc-slide");
+    const allD = document.querySelectorAll("#scDots button");
+    allS.forEach((el, i) => el.classList.toggle("active", i === scIdx));
+    allD.forEach((el, i) => el.classList.toggle("on", i === scIdx));
+    const bar = $("scBar"); if (bar) bar.style.width = "0%";
+  }
+
+  function startSlideTimer() {
+    if (scTimer) clearInterval(scTimer);
+    if (activeHeroSlides().length <= 1) {
+      const bar = $("scBar"); if (bar) bar.style.width = "100%";
+      return;
+    }
+    const tick = 100;
+    scTimer = setInterval(() => {
+      if (scPaused) return;
+      scProg += tick;
+      const bar = $("scBar");
+      if (bar) bar.style.width = Math.min(100, (scProg / SC_DURATION) * 100) + "%";
+      if (scProg >= SC_DURATION) goSlide(scIdx + 1);
+    }, tick);
+  }
+
+  function bindHeroSlider() {
+    const box = $("heroShowcase");
+    if (!box) return;
+    const prev = $("scPrev"), next = $("scNext");
+    if (prev) prev.onclick = () => goSlide(scIdx - 1);
+    if (next) next.onclick = () => goSlide(scIdx + 1);
+    box.addEventListener("mouseenter", () => { scPaused = true; });
+    box.addEventListener("mouseleave", () => { scPaused = false; });
+
+    let tx = 0;
+    box.addEventListener("touchstart", (e) => { tx = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - tx;
+      if (Math.abs(dx) > 45) goSlide(dx < 0 ? scIdx + 1 : scIdx - 1);
+    }, { passive: true });
+
+    // Baca override lokal dari browser jika admin baru uji coba slider
+    try {
+      const localRaw = localStorage.getItem(SLIDER_KEY);
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (Array.isArray(parsed) && parsed.length) HERO_SLIDES = parsed;
+      }
+    } catch (e) {}
   }
 
   /* ---------- 1c. Navigasi carousel katalog ---------- */
@@ -691,7 +843,7 @@
   /* ---------- 8. Pilih file bukti ---------- */
   const drop = $("drop"), inputBukti = $("bukti");
   drop.addEventListener("click", () => inputBukti.click());
-  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#166d56"; });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#4da6cc"; });
   drop.addEventListener("dragleave", () => { drop.style.borderColor = ""; });
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.style.borderColor = "";
@@ -799,6 +951,12 @@
       if (out.bonus_kode) BONUS.kode = out.bonus_kode;
       if (out.bonus_min_qty) BONUS.minQty = Number(out.bonus_min_qty) || 10;
       if (out.bonus_qty !== undefined) BONUS.bonusQty = Number(out.bonus_qty) || 0;
+      if (out.slider_json) {
+        try {
+          const parsed = JSON.parse(out.slider_json);
+          if (Array.isArray(parsed) && parsed.length) HERO_SLIDES = parsed;
+        } catch (err) {}
+      }
     } catch (e) { /* pakai fallback config.js */ }
 
     const bi = $("bankInfoBox");
@@ -807,12 +965,15 @@
       bi.style.display = "block";
     }
     renderKatalog();
+    renderHeroSlider();
     initCarousel();
   }
 
   /* ---------- 10. Init ---------- */
   renderHargaHero();
   renderKatalog();
+  bindHeroSlider();
+  renderHeroSlider();
   initCarousel();
   setEmpty();
   muatPengaturanPublik();

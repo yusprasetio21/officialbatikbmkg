@@ -21,6 +21,42 @@ window.CONFIG = {
     bonusQty: 1
   },
 
+  // Slider & Produk Hits di halaman utama (bisa diubah dari Admin -> Banner & Slider)
+  HERO_SLIDES: [
+    {
+      badge: "Paling Diminati",
+      title: "Kain Batik DWP BMKG 3M",
+      desc: "Motif resmi printing premium yang halus dan nyaman. Menjadi pilihan utama seragam DWP seluruh Indonesia.",
+      kode: "BATIK BMKG-3M",
+      cta: "Pesan Sekarang",
+      aktif: true
+    },
+    {
+      badge: "Promo Khusus",
+      title: "Beli 10 pcs Gratis +1 pcs",
+      desc: "Khusus Kain Batik DWP BMKG 3M. Bonus otomatis ditambahkan di formulir tanpa perlu kode promo.",
+      kode: "BATIK BMKG-3M",
+      cta: "Ambil Promo",
+      aktif: true
+    },
+    {
+      badge: "Serasi & Elegan",
+      title: "Jilbab Batik DWP BMKG",
+      desc: "Paduan warna lembut serasi dengan kain batik resmi untuk tampilan rapi, anggun, dan profesional.",
+      kode: "JILBAB BATIK BMKG",
+      cta: "Pilih Jilbab",
+      aktif: true
+    },
+    {
+      badge: "Koleksi Nasional",
+      title: "Kain Batik DWP Nasional 3M",
+      desc: "Pilihan eksklusif untuk acara resmi kedinasan, peringatan HUT DWP, dan kegiatan seremonial.",
+      kode: "BATIK NASIONAL 3M",
+      cta: "Lihat Produk",
+      aktif: true
+    }
+  ],
+
   // Pilihan ukuran untuk produk bertipe "baju"
   UKURAN_BAJU: ["S", "M", "L", "XL", "XXL"],
 

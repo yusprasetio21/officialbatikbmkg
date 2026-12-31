@@ -139,7 +139,8 @@ function defaultSettings_() {
     bonus_kode: "BATIK BMKG-3M",
     bonus_min_qty: 10,
     bonus_qty: 1,
-    bank_info: ""
+    bank_info: "",
+    slider_json: ""
   };
 }
 
@@ -193,7 +194,8 @@ function aksiGetSettings_(isAdmin) {
     bonus_kode: String(s.bonus_kode || "BATIK BMKG-3M").trim(),
     bonus_min_qty: Number(s.bonus_min_qty) || 10,
     bonus_qty: Number(s.bonus_qty) || 1,
-    bank_info: String(s.bank_info || "")
+    bank_info: String(s.bank_info || ""),
+    slider_json: String(s.slider_json || "")
   };
   // Hanya admin yang menerima link_sheet (jangan buka URL spreadsheet ke pembeli)
   if (isAdmin) {
