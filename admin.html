@@ -810,6 +810,43 @@
   </div>
 </div>
 
+<!-- MODAL EDIT INFO PRODUK (NAMA, HARGA, TIPE) -->
+<div class="modal" id="prodModal">
+  <div class="box" style="max-width:460px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h1 style="font-size:17px">Edit Info Produk</h1>
+      <button class="btn btn-ghost btn-sm" id="pmClose" type="button">✕</button>
+    </div>
+
+    <label class="field-lbl" for="pmKode">Kode Produk (tetap agar rumus stok aman)</label>
+    <input id="pmKode" readonly style="width:100%;opacity:.75" class="mono">
+
+    <label class="field-lbl" for="pmNama">Nama / Label Produk</label>
+    <input id="pmNama" placeholder="mis. Kain Batik DWP BMKG 3 Meter" style="width:100%">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div>
+        <label class="field-lbl" for="pmHarga">Harga Satuan (Rp)</label>
+        <input id="pmHarga" type="number" min="0" step="1000" style="width:100%" class="num">
+      </div>
+      <div>
+        <label class="field-lbl" for="pmTipe">Tipe Produk</label>
+        <select id="pmTipe" style="width:100%">
+          <option value="kain">Kain / Lainnya</option>
+          <option value="baju">Baju (ukuran S–XXL)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hint" style="margin-top:8px">Perubahan nama, harga, dan tipe otomatis tersinkron ke katalog pembeli &amp; rumus Google Sheet.</div>
+
+    <div class="row-actions" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn btn-ghost btn-sm" id="pmCancel" type="button">Batal</button>
+      <button class="btn btn-primary btn-sm" id="pmSave" type="button">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL EDIT / TAMBAH STOK -->
 <div class="modal" id="stokModal">
   <div class="box" style="max-width:460px">

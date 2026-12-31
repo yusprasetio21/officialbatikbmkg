@@ -783,10 +783,11 @@
     const btnUp = document.createElement("button");
     btnUp.type = "button"; btnUp.className = "btn btn-primary btn-sm btn-up"; btnUp.textContent = p.gambar ? "Ganti Foto" : "Upload Foto";
 
-    const btnTipe = document.createElement("button");
-    btnTipe.type = "button"; btnTipe.className = "btn btn-ghost btn-sm";
-    btnTipe.textContent = baju ? "→ Kain" : "→ Baju";
-    btnTipe.title = baju ? "Ubah ke tipe Kain (tanpa ukuran)" : "Ubah ke tipe Baju (ukuran S–XXL)";
+    const btnEditInfo = document.createElement("button");
+    btnEditInfo.type = "button"; btnEditInfo.className = "btn btn-ghost btn-sm";
+    btnEditInfo.textContent = "Edit Label";
+    btnEditInfo.title = "Edit nama, harga, atau tipe produk";
+    btnEditInfo.onclick = () => bukaProdModal(p);
 
     const btnDel = document.createElement("button");
     btnDel.type = "button"; btnDel.className = "btn btn-err btn-sm"; btnDel.textContent = "Hapus";
@@ -843,19 +844,6 @@
       }
     };
 
-    btnTipe.onclick = async () => {
-      btnTipe.disabled = true;
-      const baru = baju ? "kain" : "baju";
-      try {
-        await api({ aksi: "saveProdukFoto", kode: p.kode, tipe: baru });
-        toast((p.nama || p.kode) + " sekarang bertipe " + (baru === "baju" ? "Baju (S–XXL)" : "Kain"), "good");
-        reload();
-      } catch (e) {
-        toast(e.message || "Gagal ubah tipe", "bad");
-        btnTipe.disabled = false;
-      }
-    };
-
     const btnEditStok = document.createElement("button");
     btnEditStok.type = "button"; btnEditStok.className = "btn btn-warn btn-sm";
     btnEditStok.textContent = "Edit Stok";
@@ -879,7 +867,7 @@
       }
     };
 
-    foot.append(input, btnUp, btnEditStok, btnTipe, btnDel, btnDelProd);
+    foot.append(input, btnUp, btnEditInfo, btnEditStok, btnDel, btnDelProd);
     card.append(media, body, foot);
     grid.appendChild(card);
   }
@@ -1452,6 +1440,44 @@
     }
   };
   $("btnReloadSet").onclick = muatPengaturan;
+
+  /* ---------- MODAL EDIT INFO PRODUK (NAMA, HARGA, TIPE) ---------- */
+  function bukaProdModal(p) {
+    if (!$("prodModal")) return;
+    $("pmKode").value = p.kode || "";
+    $("pmNama").value = p.nama || p.kode || "";
+    $("pmHarga").value = Number(p.harga) || 0;
+    $("pmTipe").value = String(p.tipe || "kain").toLowerCase() === "baju" ? "baju" : "kain";
+    $("prodModal").classList.add("on");
+    setTimeout(() => $("pmNama").focus(), 60);
+  }
+  if ($("pmClose")) $("pmClose").onclick = () => $("prodModal").classList.remove("on");
+  if ($("pmCancel")) $("pmCancel").onclick = () => $("prodModal").classList.remove("on");
+  if ($("prodModal")) $("prodModal").onclick = (e) => { if (e.target.id === "prodModal") $("prodModal").classList.remove("on"); };
+
+  if ($("pmSave")) $("pmSave").onclick = async () => {
+    const kode = $("pmKode").value.trim();
+    const nama = $("pmNama").value.trim();
+    const harga = parseInt($("pmHarga").value, 10);
+    const tipe = $("pmTipe").value === "baju" ? "baju" : "kain";
+    if (!kode) return;
+    if (!nama) { toast("Nama produk wajib diisi", "bad"); return; }
+    if (isNaN(harga) || harga < 0) { toast("Harga tidak valid", "bad"); return; }
+
+    const btn = $("pmSave");
+    btn.disabled = true; btn.textContent = "Menyimpan…";
+    try {
+      await api({ aksi: "saveProdukFoto", kode, nama, harga, tipe });
+      $("prodModal").classList.remove("on");
+      toast("Info produk \"" + nama + "\" diperbarui ✓", "good");
+      await renderFotoProduk();
+      muatStokDanRiwayat();
+    } catch (e) {
+      toast(e.message || "Gagal simpan info produk", "bad");
+    } finally {
+      btn.disabled = false; btn.textContent = "Simpan Perubahan";
+    }
+  };
 
   /* ---------- STOK DASHBOARD, RIWAYAT & MODAL EDIT STOK ---------- */
   let stokCache = [];
