@@ -428,6 +428,37 @@
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:var(--dark);color:#fff;padding:11px 18px;border-radius:var(--r-pill);font-size:13px;font-weight:500;transition:.25s;z-index:1800;max-width:92vw;box-shadow:0 12px 30px rgba(0,0,0,.2)}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.bad{background:var(--err)} .toast.good{background:var(--emerald)}
+
+  /* ---------- NOTIFIKASI PESANAN BARU ---------- */
+  .notif-btn{position:relative}
+  .notif-badge{
+    position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;
+    border-radius:99px;background:var(--err);color:#fff;font-size:10px;font-weight:700;
+    display:none;place-items:center;font-family:var(--font-mono);box-shadow:0 2px 6px rgba(196,61,61,.4);
+  }
+  .notif-badge.on{display:grid}
+  .notif-pop{
+    position:fixed;right:20px;bottom:20px;width:min(410px,calc(100vw - 24px));
+    background:#fff;border-radius:22px;padding:18px;z-index:1650;
+    box-shadow:0 24px 64px rgba(15,23,21,.24);border:1.5px solid #d7e9df;
+    display:none;flex-direction:column;gap:12px;
+    animation:npSlide .25s ease-out;
+  }
+  .notif-pop.on{display:flex}
+  @keyframes npSlide{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+  .np-head{display:flex;align-items:center;gap:9px}
+  .np-pulse{width:10px;height:10px;border-radius:50%;background:#16a34a;flex:0 0 auto;box-shadow:0 0 0 0 rgba(22,163,74,.55);animation:npPulse 1.6s infinite}
+  @keyframes npPulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}70%{box-shadow:0 0 0 10px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+  .np-head strong{font-family:var(--font-head);font-size:14.5px;color:var(--ink)}
+  .np-count{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--emerald-soft);color:var(--emerald)}
+  .np-close{margin-left:auto;border:0;background:#f2f5f3;color:var(--ink-2);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:13px}
+  .np-close:hover{background:#e4eae6;color:var(--ink)}
+  .np-body{background:#f7faf8;border-radius:14px;padding:11px 13px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+  .np-kv{display:grid;grid-template-columns:82px 1fr;gap:4px 8px}
+  .np-kv b{color:var(--mut);font-weight:600}
+  .np-tot{font-family:var(--font-head);font-weight:800;color:var(--ink);font-size:14px}
+  .np-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .np-acts .btn-primary,.np-acts .btn-ok{flex:1}
   .spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:middle}
   @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -514,6 +545,10 @@
 
       <div class="tb-right">
         <span class="status-dot warn" id="connPill"><i></i><span class="st-label">Belum terhubung</span></span>
+        <button class="icon-btn notif-btn" id="btnNotif" type="button" title="Pesanan menunggu diproses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notif-badge" id="notifBadge">0</span>
+        </button>
         <button class="icon-btn" id="btnFullscreen" type="button" title="Layar penuh">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
@@ -816,7 +851,7 @@
     <input id="mKet" placeholder="Opsional: catatan verifikasi mutasi / pengiriman" style="width:100%">
 
     <div class="row-actions" style="margin-top:16px">
-      <button class="btn btn-warn btn-sm" id="btnPack" type="button">Tandai Dipacking</button>
+      <button class="btn btn-warn btn-sm" id="btnPack" type="button">Proses (Dipacking)</button>
       <button class="btn btn-ok btn-sm" id="btnShip" type="button">Tandai Dikirim</button>
       <button class="btn btn-primary btn-sm" id="btnDone" type="button">Tandai Selesai</button>
       <button class="btn btn-err btn-sm" id="btnCancel" type="button">Batalkan</button>
@@ -906,6 +941,24 @@
 <!-- LIGHTBOX ZOOM BUKTI -->
 <div class="lightbox" id="imgLightbox">
   <img id="lightboxImg" src="" alt="Bukti bayar ukuran penuh">
+</div>
+
+<!-- POP-UP NOTIFIKASI PESANAN BARU -->
+<div class="notif-pop" id="newOrderPopup" role="alertdialog" aria-live="polite">
+  <div class="np-head">
+    <span class="np-pulse"></span>
+    <strong id="nopHeading">Pesanan Baru Masuk!</strong>
+    <span class="np-count" id="nopCount">1 baru</span>
+    <button type="button" class="np-close" id="nopClose" aria-label="Tutup">✕</button>
+  </div>
+  <div class="np-body">
+    <div class="np-kv" id="nopBody"></div>
+  </div>
+  <div class="np-acts">
+    <button type="button" class="btn btn-ok btn-sm" id="nopProcess">Proses &amp; Cek Bukti</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="nopNext" style="display:none">Berikutnya</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="nopDismiss">Tutup</button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>

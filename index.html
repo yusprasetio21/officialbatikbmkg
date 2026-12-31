@@ -311,9 +311,54 @@
   footer a:hover{color:var(--ink)}
 
   /* ---------- TOAST ---------- */
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--dark);color:#fff;padding:12px 20px;border-radius:var(--r-pill);font-size:13.5px;font-weight:500;transition:.25s;z-index:99;max-width:92vw;box-shadow:0 14px 34px rgba(0,0,0,.22)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--dark);color:#fff;padding:12px 20px;border-radius:var(--r-pill);font-size:13.5px;font-weight:500;transition:.25s;z-index:1800;max-width:92vw;box-shadow:0 14px 34px rgba(0,0,0,.22)}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.bad{background:var(--err)} .toast.good{background:var(--emerald)}
+
+  /* ---------- POP-UP KONFIRMASI PESANAN ---------- */
+  .order-modal{position:fixed;inset:0;background:rgba(20,25,24,.5);backdrop-filter:blur(5px);display:none;place-items:center;padding:16px;z-index:1600}
+  .order-modal.on{display:grid}
+  .order-modal-box{
+    background:#fff;border-radius:26px;max-width:500px;width:100%;padding:26px 24px 22px;
+    max-height:92vh;overflow:auto;box-shadow:0 30px 70px rgba(0,0,0,.22);position:relative;
+    animation:omPop .22s ease-out;
+  }
+  @keyframes omPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+  .om-head{display:flex;align-items:flex-start;gap:12px}
+  .om-icon{
+    width:46px;height:46px;border-radius:50%;background:var(--emerald-soft);color:var(--emerald);
+    display:grid;place-items:center;font-size:22px;font-weight:800;flex:0 0 auto;
+  }
+  .om-icon.warn{background:var(--warn-soft);color:var(--warn)}
+  .om-head h3{font-size:19px;font-weight:800;color:var(--ink);line-height:1.2;margin:2px 0 4px}
+  .om-head p{font-size:12.5px;color:var(--mut);margin:0;line-height:1.45}
+  .om-close{
+    margin-left:auto;border:0;background:#f2f5f3;color:var(--ink-2);width:32px;height:32px;
+    border-radius:50%;cursor:pointer;font-size:15px;flex:0 0 auto;display:grid;place-items:center;
+  }
+  .om-close:hover{background:#e4eae6;color:var(--ink)}
+  .om-no-row{
+    margin:16px 0 12px;background:#f4f7f5;border-radius:14px;padding:11px 14px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .om-no-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+  .om-no-val{font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--ink)}
+  .om-copy{
+    border:0;background:#fff;color:var(--ink);font-size:12px;font-weight:600;
+    padding:6px 12px;border-radius:var(--r-pill);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.06);
+  }
+  .om-copy:hover{background:var(--dark);color:#fff}
+  .om-detail{
+    background:#f9fbfa;border:1px solid var(--line-soft);border-radius:16px;padding:12px 14px;
+    font-size:12.5px;line-height:1.5;color:var(--ink-2);font-variant-numeric:tabular-nums;
+  }
+  .om-kv{display:grid;grid-template-columns:108px 1fr;gap:6px 10px}
+  .om-kv b{color:var(--mut);font-weight:600}
+  .om-kv .om-tot{font-family:var(--font-head);font-size:16px;font-weight:800;color:var(--ink)}
+  .btn-wa{background:#16a34a;color:#fff;text-decoration:none}
+  .btn-wa:hover{background:#15803d}
+  .om-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .om-acts .btn{width:100%;padding:12px 18px;font-size:13.5px}
   .spinner{width:15px;height:15px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -495,6 +540,38 @@
     <span><a href="admin.html">Panel Admin</a></span>
   </div>
 </footer>
+
+<!-- POP-UP KONFIRMASI PESANAN -->
+<div class="order-modal" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="omTitle">
+  <div class="order-modal-box">
+    <div class="om-head">
+      <div class="om-icon" id="omIcon">✓</div>
+      <div>
+        <h3 id="omTitle">Selamat, Pesanan Anda Terkirim!</h3>
+        <p id="omSub">Pesanan sudah tersimpan. Kirim rincian ke WhatsApp Admin agar segera diproses.</p>
+      </div>
+      <button type="button" class="om-close" id="omClose" aria-label="Tutup">✕</button>
+    </div>
+
+    <div class="om-no-row">
+      <div>
+        <div class="om-no-lbl">Nomor Pesanan</div>
+        <div class="om-no-val" id="omNo">-</div>
+      </div>
+      <button type="button" class="om-copy" id="omCopy">Salin</button>
+    </div>
+
+    <div class="om-detail">
+      <div class="om-kv" id="omList"></div>
+    </div>
+
+    <div class="om-acts">
+      <a class="btn btn-wa" id="omWa" href="#" target="_blank" rel="noopener">Kirim Rincian ke WhatsApp Admin</a>
+      <button type="button" class="btn btn-ghost" id="omNext">Selesai &amp; Pesan Lagi</button>
+    </div>
+    <div class="hint" id="omHint" style="text-align:center;margin-top:8px"></div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 <script src="config.js"></script>

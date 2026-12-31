@@ -719,6 +719,8 @@
 
   /* ---------- 7. Lokasi & Submit Pesanan ---------- */
   let nomorPesananAktif = null;
+  let lastOrderSnap = null;
+  let lastOrderBuktiDone = false;
   const LOKASI = { lat: "", lon: "", kota: "" };
 
   function setLokasiInfo(html) {
@@ -761,17 +763,20 @@
     if (nama.length < 2) return "Nama pemesan wajib diisi.";
     if (!/^[0-9+\-\s]{8,18}$/.test(hp)) return "No. HP tidak valid (min 8 angka).";
     if (alamat.length < 8) return "Alamat pengiriman terlalu pendek.";
-    const { items, totalPcs } = kumpulkanPesanan();
+    const items = kumpulkanPesanan();
+    const totalPcs = items.reduce((a, b) => a + b.qty, 0);
     if (!items.length) return "Pilih minimal 1 produk dari katalog (atau tambah baris produk) dengan jumlah > 0.";
     if (totalPcs < (C.MIN_PCS || 1)) return "Minimal pemesanan " + (C.MIN_PCS || 1) + " pcs.";
 
-    // Cek stok lokal sebelum submit
-    for (const it of items) {
-      const p = produkByKode(it.kode);
-      if (p && !isUnlimited(p)) {
-        const butuh = it.qty + (it.bonus || 0);
-        if (butuh > Number(p.stok)) {
-          return "Stok " + p.nama + " tersisa " + p.stok + " pcs (dibutuhkan " + butuh + " pcs" + (it.bonus ? " termasuk bonus" : "") + ").";
+    // Cek stok lokal hanya saat membuat pesanan baru (bukan saat lanjut upload bukti!)
+    if (!nomorPesananAktif) {
+      for (const it of items) {
+        const p = produkByKode(it.kode);
+        if (p && !isUnlimited(p)) {
+          const butuh = it.qty + (it.bonus || 0);
+          if (butuh > Number(p.stok)) {
+            return "Stok " + p.nama + " tersisa " + p.stok + " pcs (dibutuhkan " + butuh + " pcs" + (it.bonus ? " termasuk bonus" : "") + ").";
+          }
         }
       }
     }
@@ -800,6 +805,110 @@
     };
   }
 
+  function resetFormPesanan() {
+    $("form").reset();
+    listEl.innerHTML = "";
+    setEmpty();
+    hitungTotal();
+    nomorPesananAktif = null;
+    lastOrderSnap = null;
+    lastOrderBuktiDone = false;
+    LOKASI.lat = ""; LOKASI.lon = ""; LOKASI.kota = "";
+    if (pickMarker) pickMarker.remove(); pickMarker = null;
+    setLokasiInfo("Klik <b>Lokasi saya</b> untuk deteksi kota otomatis.");
+    const lm = document.getElementById("locMap"); if (lm) lm.style.display = "none";
+    $("drop").classList.remove("has");
+    $("dropText").textContent = "Ketuk / klik untuk memilih foto bukti bayar";
+    $("drop").querySelector("img")?.remove();
+    $("setelahKirim").textContent = "";
+    $("waNotif").style.display = "none";
+    $("okMsg").style.display = "none";
+    $("btnKirim").textContent = "Kirim Pesanan";
+  }
+
+  function tutupOrderModal(resetIfDone) {
+    const m = $("orderModal");
+    if (m) m.classList.remove("on");
+    if (resetIfDone && lastOrderBuktiDone) {
+      resetFormPesanan();
+    }
+  }
+
+  function bukaOrderModal(snap) {
+    const m = $("orderModal");
+    if (!m) return;
+    const adaBukti = !!snap.adaBukti;
+    const icon = $("omIcon");
+    if (icon) {
+      icon.textContent = adaBukti ? "✓" : "!";
+      icon.className = "om-icon" + (adaBukti ? "" : " warn");
+    }
+    $("omTitle").textContent = adaBukti
+      ? "Selamat, Pesanan Anda Terkirim!"
+      : "Pesanan Berhasil Dicatat!";
+    $("omSub").textContent = adaBukti
+      ? "Pesanan & foto bukti bayar sudah tersimpan. Lanjut kirim rincian ke WhatsApp Admin agar segera diproses."
+      : "Nomor pesanan sudah dibuat. Anda bisa kirim rincian ke WhatsApp Admin atau langsung upload foto bukti bayar.";
+    $("omNo").textContent = snap.no || "-";
+
+    const itemLines = (snap.items || []).map((i) => {
+      const uk = i.ukuran ? " (" + esc(i.ukuran) + ")" : "";
+      const bn = i.bonus ? " <span style='color:var(--emerald);font-weight:700'>(+" + i.bonus + " bonus gratis)</span>" : "";
+      return "<div>• " + esc(i.nama) + uk + " — <b>" + i.qty + " " + esc(i.unit || "pcs") + "</b>" + bn + "</div>";
+    }).join("");
+
+    const tfInfo = [snap.namaTransfer, snap.bankTransfer].filter(Boolean).join(" · ");
+    const locMapLink = (snap.lat && snap.lon)
+      ? ' <a href="https://www.google.com/maps?q=' + encodeURIComponent(snap.lat + "," + snap.lon) + '" target="_blank" rel="noopener" style="color:var(--sky);font-weight:600">Lihat peta ↗</a>'
+      : "";
+
+    $("omList").innerHTML =
+      "<b>Nama</b><span>" + esc(snap.nama) + " (" + esc(snap.hp) + ")</span>" +
+      "<b>Produk</b><span>" + (itemLines || "-") + "</span>" +
+      "<b>Total Bayar</b><span class='om-tot'>" + rp(snap.total) + (snap.totalBonus ? " <small style='font-size:11.5px;color:var(--emerald)'>(+" + snap.totalBonus + " bonus)</small>" : "") + "</span>" +
+      "<b>Alamat</b><span>" + esc(snap.alamat) + (snap.kota ? " (" + esc(snap.kota) + ")" : "") + locMapLink + "</span>" +
+      (tfInfo ? "<b>Transfer</b><span>" + esc(tfInfo) + "</span>" : "") +
+      (snap.catatan ? "<b>Catatan</b><span>" + esc(snap.catatan) + "</span>" : "") +
+      "<b>Bukti Bayar</b><span>" + (adaBukti ? "<span style='color:var(--emerald);font-weight:700'>✓ Sudah diupload</span>" : "<span style='color:var(--warn);font-weight:700'>Belum diupload</span>") + "</span>";
+
+    const waBtn = $("omWa");
+    const waUrl = waLinkAdmin(snap.no, snap.total, snap.totalBonus || 0, snap);
+    if (waUrl) {
+      waBtn.href = waUrl;
+      waBtn.style.display = "inline-flex";
+      $("omHint").textContent = "Klik tombol hijau di atas untuk membuka WhatsApp dengan format pesan lengkap ke Admin.";
+    } else {
+      waBtn.style.display = "none";
+      $("omHint").textContent = "Nomor WhatsApp Admin belum diatur di menu Admin → Pengaturan.";
+    }
+
+    const nextBtn = $("omNext");
+    if (adaBukti) {
+      nextBtn.textContent = "Selesai & Pesan Lagi";
+      nextBtn.onclick = () => tutupOrderModal(true);
+    } else {
+      nextBtn.textContent = "Upload Bukti Bayar Sekarang";
+      nextBtn.onclick = () => {
+        tutupOrderModal(false);
+        const dropEl = $("drop");
+        if (dropEl) dropEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    }
+
+    $("omClose").onclick = () => tutupOrderModal(true);
+    m.onclick = (ev) => { if (ev.target === m) tutupOrderModal(true); };
+    $("omCopy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(snap.no || "");
+        toast("Nomor pesanan disalin: " + snap.no, "good");
+      } catch (err) {
+        toast("No. pesanan: " + snap.no, "good");
+      }
+    };
+
+    m.classList.add("on");
+  }
+
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("errForm").style.display = "none";
@@ -817,19 +926,41 @@
       btn.innerHTML = '<span class="spinner"></span>' + (nomorPesananAktif ? "Mengompres & mengirim bukti..." : "Mengirim pesanan...");
 
       if (!nomorPesananAktif) {
-        const out = await kirimKeSheet(payloadPesanan());
+        const payload = payloadPesanan();
+        const out = await kirimKeSheet(payload);
         nomorPesananAktif = out.no_pesanan;
-        const bTxt = out.total_bonus ? " (+ bonus " + out.total_bonus + " pcs GRATIS!)" : "";
+        lastOrderBuktiDone = false;
+        lastOrderSnap = {
+          no: out.no_pesanan,
+          nama: payload.nama,
+          hp: payload.hp,
+          alamat: payload.alamat,
+          kota: payload.kota,
+          lat: payload.lat,
+          lon: payload.lon,
+          catatan: payload.catatan,
+          namaTransfer: payload.nama_transfer,
+          bankTransfer: payload.bank_transfer,
+          items: payload.items,
+          totalPcs: out.total_pcs || payload.total_pcs,
+          totalBonus: out.total_bonus || payload.total_bonus || 0,
+          total: out.total || payload.total,
+          adaBukti: false
+        };
+
+        const bTxt = lastOrderSnap.totalBonus ? " (+ bonus " + lastOrderSnap.totalBonus + " pcs GRATIS!)" : "";
         $("setelahKirim").innerHTML =
-          "No. Pesanan: <b>" + esc(out.no_pesanan) + "</b> · Total bayar: <b>" + rp(out.total) + "</b>" + esc(bTxt) +
-          "<br>Simpan nomor ini. Silakan transfer lalu upload bukti bayar di atas.";
-        const wa = waLinkAdmin(out.no_pesanan, out.total, out.total_bonus || 0);
+          "No. Pesanan: <b>" + esc(out.no_pesanan) + "</b> · Total bayar: <b>" + rp(lastOrderSnap.total) + "</b>" + esc(bTxt) +
+          "<br>Simpan nomor ini untuk melacak pesanan Anda.";
+        const wa = waLinkAdmin(out.no_pesanan, lastOrderSnap.total, lastOrderSnap.totalBonus, lastOrderSnap);
         if (wa) { $("waNotif").href = wa; $("waNotif").style.display = "inline-flex"; }
-        toast("Pesanan tersimpan! No. " + out.no_pesanan, "good");
+        toast("Pesanan terkirim! No. " + out.no_pesanan, "good");
         muatFotoProduk(); // segarkan stok di katalog
+
         if (!bukti) {
-          $("okMsg").textContent = "Pesanan berhasil dicatat. Sekarang upload foto bukti bayar, lalu tekan Kirim Bukti.";
+          $("okMsg").textContent = "Pesanan " + out.no_pesanan + " berhasil dicatat. Upload foto bukti bayar lalu tekan Kirim Bukti.";
           $("okMsg").style.display = "block";
+          bukaOrderModal(lastOrderSnap);
           return;
         }
       }
@@ -846,26 +977,22 @@
           nama_transfer: ($("namaTransfer") && $("namaTransfer").value.trim()) || "",
           bank_transfer: ($("bankTransfer") && $("bankTransfer").value) || ""
         });
-        $("okMsg").textContent = "Bukti bayar berhasil tersimpan di Google Sheet untuk pesanan " + nomorPesananAktif + " ✓";
-        $("okMsg").style.display = "block";
-        toast("Bukti bayar terkirim ✓", "good");
 
-        setTimeout(() => {
-          $("form").reset();
-          listEl.innerHTML = "";
-          setEmpty();
-          hitungTotal();
-          nomorPesananAktif = null;
-          LOKASI.lat = ""; LOKASI.lon = ""; LOKASI.kota = "";
-          if (pickMarker) pickMarker.remove(); pickMarker = null;
-          setLokasiInfo("Klik <b>📍 Lokasi</b> untuk mendeteksi kota kamu otomatis (perkiraan dari IP).");
-          const lm = document.getElementById("locMap"); if (lm) lm.style.display = "none";
-          $("drop").classList.remove("has");
-          $("dropText").textContent = "Ketuk / klik untuk memilih foto bukti bayar";
-          $("drop").querySelector("img")?.remove();
-          $("setelahKirim").textContent = "";
-          $("waNotif").style.display = "none";
-        }, 1800);
+        const snapFinal = Object.assign({}, lastOrderSnap || payloadPesanan(), {
+          no: nomorPesananAktif,
+          namaTransfer: ($("namaTransfer") && $("namaTransfer").value.trim()) || (lastOrderSnap && lastOrderSnap.namaTransfer) || "",
+          bankTransfer: ($("bankTransfer") && $("bankTransfer").value) || (lastOrderSnap && lastOrderSnap.bankTransfer) || "",
+          adaBukti: true
+        });
+        lastOrderSnap = snapFinal;
+        lastOrderBuktiDone = true;
+
+        const waFinal = waLinkAdmin(snapFinal.no, snapFinal.total, snapFinal.totalBonus || 0, snapFinal);
+        if (waFinal) { $("waNotif").href = waFinal; $("waNotif").style.display = "inline-flex"; }
+        $("okMsg").textContent = "Selamat! Pesanan " + nomorPesananAktif + " & bukti bayar berhasil terkirim ✓";
+        $("okMsg").style.display = "block";
+        toast("Pesanan & bukti bayar terkirim ✓", "good");
+        bukaOrderModal(snapFinal);
       } else {
         $("errBukti").textContent = "Bukti bayar wajib dipilih.";
         $("errBukti").style.display = "block";
@@ -877,7 +1004,7 @@
       toast(ex.message || "Terjadi kesalahan", "bad");
     } finally {
       btn.disabled = false;
-      btn.textContent = nomorPesananAktif ? "Kirim Bukti" : "Kirim Pesanan";
+      btn.textContent = (nomorPesananAktif && !lastOrderBuktiDone) ? "Kirim Bukti" : "Kirim Pesanan";
     }
   });
 
@@ -955,22 +1082,61 @@
   }
 
   /* ---------- 8b. Notifikasi WhatsApp ke admin ---------- */
-  function waLinkAdmin(noPesanan, total, bonus) {
-    const wa = String(SET.wa_admin || C.WA_ADMIN || "").replace(/[^0-9]/g, "");
+  function normalisasiWa(raw) {
+    let wa = String(raw || "").replace(/[^0-9]/g, "");
     if (!wa) return "";
-    const { items } = kumpulkanPesanan();
-    const detail = items.map((i) => i.nama + " " + i.qty + " " + (i.unit || "pcs") + (i.bonus ? " (+" + i.bonus + " bonus)" : "")).join(", ");
-    const msg =
-      "*PESANAN BARU — " + (C.NAMA_APP || "Official Batik BMKG") + "*\n" +
-      "No. Pesanan: " + noPesanan + "\n" +
-      "Nama: " + $("nama").value.trim() + "\n" +
-      "HP: " + $("hp").value.trim() + "\n" +
-      "Produk: " + detail + "\n" +
-      (bonus ? "Bonus: +" + bonus + " pcs GRATIS\n" : "") +
-      "Total Bayar: " + rp(total) + "\n" +
-      "Alamat: " + $("alamat").value.trim() +
-      ($("catatan").value.trim() ? "\nCatatan: " + $("catatan").value.trim() : "") +
-      "\n\nCek di admin: " + location.origin + "/admin";
+    if (wa.startsWith("0")) wa = "62" + wa.slice(1);
+    return wa;
+  }
+
+  function waLinkAdmin(noPesanan, total, bonus, snap) {
+    const wa = normalisasiWa(SET.wa_admin || C.WA_ADMIN || "");
+    if (!wa) return "";
+    const items = (snap && Array.isArray(snap.items)) ? snap.items : kumpulkanPesanan();
+    const nama = (snap && snap.nama) || $("nama").value.trim();
+    const hp = (snap && snap.hp) || $("hp").value.trim();
+    const alamat = (snap && snap.alamat) || $("alamat").value.trim();
+    const kota = (snap && snap.kota) || LOKASI.kota || "";
+    const lat = (snap && snap.lat) || LOKASI.lat || "";
+    const lon = (snap && snap.lon) || LOKASI.lon || "";
+    const catatan = (snap && snap.catatan) !== undefined ? snap.catatan : $("catatan").value.trim();
+    const namaTf = (snap && snap.namaTransfer) || ($("namaTransfer") && $("namaTransfer").value.trim()) || "";
+    const bankTf = (snap && snap.bankTransfer) || ($("bankTransfer") && $("bankTransfer").value) || "";
+    const adaBukti = !!(snap && snap.adaBukti);
+
+    const detailLines = items.map((i) => {
+      const uk = i.ukuran ? " (Ukuran " + i.ukuran + ")" : "";
+      const bn = i.bonus ? " (+" + i.bonus + " bonus gratis)" : "";
+      const sub = rp((Number(i.harga) || 0) * (Number(i.qty) || 0));
+      return "• " + i.nama + uk + " — " + i.qty + " " + (i.unit || "pcs") + bn + " (" + sub + ")";
+    }).join("\n");
+
+    const totalPcs = items.reduce((a, b) => a + (Number(b.qty) || 0), 0);
+    const tfStr = [namaTf, bankTf].filter(Boolean).join(" / ");
+    const mapUrl = (lat && lon) ? "https://www.google.com/maps?q=" + lat + "," + lon : "";
+
+    const lines = [
+      "*PESANAN BARU — " + (C.NAMA_APP || "Official Batik BMKG") + "*",
+      "No. Pesanan: *" + noPesanan + "*",
+      "",
+      "*Data Pemesan*",
+      "Nama: " + nama,
+      "No. HP/WA: " + hp,
+      "Alamat Lengkap: " + alamat + (kota ? " (" + kota + ")" : ""),
+      mapUrl ? "Titik Peta: " + mapUrl : null,
+      "",
+      "*Rincian Produk (" + totalPcs + " pcs" + (bonus ? " +" + bonus + " bonus" : "") + ")*",
+      detailLines || "-",
+      "",
+      "Total Bayar: *" + rp(total) + "*",
+      tfStr ? "Transfer: " + tfStr : null,
+      "Bukti Bayar: " + (adaBukti ? "Sudah diupload di sistem ✓" : "Belum diupload"),
+      catatan ? "Catatan: " + catatan : null,
+      "",
+      "Kelola pesanan di Admin: " + location.origin + "/admin.html"
+    ].filter((l) => l !== null);
+
+    const msg = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return "https://wa.me/" + wa + "?text=" + encodeURIComponent(msg);
   }
 

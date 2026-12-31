@@ -1800,7 +1800,206 @@
     }
   };
 
-  /* ---------- load data ---------- */
+  /* ---------- load data & notifikasi pesanan baru ---------- */
+  const POLL_MS = 20000;
+  let pollTimer = null;
+  let isPolling = false;
+  let notifQueue = [];
+  let currentNotifOrder = null;
+
+  function seenStoreKey() {
+    return "batik_seen_orders_" + btoa(unescape(encodeURIComponent(getWebAppUrl().slice(-24)))).replace(/=+$/, "");
+  }
+
+  function loadSeenMap() {
+    try {
+      const raw = localStorage.getItem(seenStoreKey());
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function saveSeenMap(map) {
+    try { localStorage.setItem(seenStoreKey(), JSON.stringify(map)); } catch (e) {}
+  }
+
+  function buildSeenMap(list) {
+    const map = {};
+    list.forEach((r) => {
+      if (r && r.no) map[r.no] = { status: r.status || "", ada_bukti: !!r.ada_bukti };
+    });
+    return map;
+  }
+
+  function pendingOrdersList() {
+    // Prioritaskan "Bukti Terkirim" di atas agar admin segera cek foto bukti
+    return rows
+      .filter((r) => r.status === "Bukti Terkirim" || r.status === "Menunggu Pembayaran")
+      .sort((a, b) => {
+        const pa = a.status === "Bukti Terkirim" ? 0 : 1;
+        const pb = b.status === "Bukti Terkirim" ? 0 : 1;
+        return pa - pb;
+      });
+  }
+
+  function updateNotifBell() {
+    const badge = $("notifBadge");
+    if (!badge) return;
+    const n = pendingOrdersList().length;
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.classList.toggle("on", n > 0);
+  }
+
+  function playNotifSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      [[660, 0], [880, 0.14]].forEach(([freq, offset]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.08, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.26);
+      });
+    } catch (e) {}
+  }
+
+  function showNewOrderPopup(order, headingLabel) {
+    const pop = $("newOrderPopup");
+    if (!pop || !order) return;
+    currentNotifOrder = order;
+    const lk = lokasiPesanan(order);
+    const buktiTag = order.ada_bukti
+      ? '<span class="pill-badge ok">Ada foto bukti</span>'
+      : '<span class="pill-badge off">Belum upload</span>';
+    const bnsTag = order.bonus ? ' <span class="bns-tag">+' + order.bonus + ' bonus</span>' : "";
+    $("nopHeading").textContent = headingLabel || "Pesanan Baru Masuk!";
+    const qLen = notifQueue.length;
+    $("nopCount").textContent = qLen > 1 ? qLen + " menunggu" : (order.channel || "Web");
+    $("nopBody").innerHTML =
+      '<b>No. Order</b><span class="mono" style="font-weight:700">' + esc(order.no) + '</span>' +
+      '<b>Pemesan</b><span><b>' + esc(order.nama) + '</b>' + (order.hp ? ' · <span class="num">' + esc(order.hp) + '</span>' : '') + '</span>' +
+      '<b>Produk</b><span>' + esc(order.detail || order.ukuran) + ' (' + order.pcs + ' pcs' + bnsTag + ')</span>' +
+      '<b>Total</b><span class="np-tot">' + rp(order.total) + (order.bank_tf ? ' <small class="mut" style="font-weight:500">· ' + esc(order.bank_tf) + '</small>' : '') + '</span>' +
+      '<b>Lokasi</b><span>' + esc(lk.kota || order.alamat || "-") + '</span>' +
+      '<b>Bukti</b><span>' + buktiTag + '</span>';
+
+    const btnNext = $("nopNext");
+    if (btnNext) btnNext.style.display = qLen > 1 ? "" : "none";
+    pop.classList.add("on");
+  }
+
+  function detectNewOrders(newList) {
+    const prev = loadSeenMap();
+    const curMap = buildSeenMap(newList);
+    if (!prev) {
+      saveSeenMap(curMap);
+      return;
+    }
+
+    const fresh = [];
+    newList.forEach((r) => {
+      if (!r || !r.no) return;
+      const old = prev[r.no];
+      if (!old && (r.status === "Menunggu Pembayaran" || r.status === "Bukti Terkirim")) {
+        fresh.push({ order: r, label: r.ada_bukti ? "Pesanan + Bukti Baru!" : "Pesanan Baru Masuk!" });
+      } else if (old && !old.ada_bukti && r.ada_bukti) {
+        fresh.push({ order: r, label: "Bukti Bayar Baru Masuk!" });
+      }
+    });
+
+    saveSeenMap(curMap);
+    if (!fresh.length) return;
+
+    fresh.forEach((item) => {
+      if (!notifQueue.some((q) => q.order.no === item.order.no && q.label === item.label)) {
+        notifQueue.push(item);
+      }
+    });
+    playNotifSound();
+    toast("🔔 " + fresh[0].label + " (" + fresh[0].order.nama + ")", "good");
+    showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
+  }
+
+  function dismissNotifCurrent() {
+    if (notifQueue.length) notifQueue.shift();
+    if (notifQueue.length) {
+      showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
+    } else {
+      const pop = $("newOrderPopup");
+      if (pop) pop.classList.remove("on");
+      currentNotifOrder = null;
+    }
+  }
+
+  if ($("nopClose")) $("nopClose").onclick = () => {
+    notifQueue = [];
+    currentNotifOrder = null;
+    if ($("newOrderPopup")) $("newOrderPopup").classList.remove("on");
+  };
+  if ($("nopDismiss")) $("nopDismiss").onclick = dismissNotifCurrent;
+  if ($("nopNext")) $("nopNext").onclick = dismissNotifCurrent;
+  if ($("nopProcess")) $("nopProcess").onclick = () => {
+    const target = currentNotifOrder;
+    dismissNotifCurrent();
+    if (target) {
+      const latest = rows.find((r) => r.no === target.no) || target;
+      bukaModal(latest);
+    }
+  };
+  if ($("btnNotif")) $("btnNotif").onclick = () => {
+    const pend = pendingOrdersList();
+    if (!pend.length) {
+      toast("Semua pesanan sudah diproses ✓", "good");
+      return;
+    }
+    notifQueue = pend.map((r) => ({
+      order: r,
+      label: r.status === "Bukti Terkirim" ? "Perlu Cek Bukti Bayar" : "Menunggu Pembayaran"
+    }));
+    showNewOrderPopup(notifQueue[0].order, notifQueue[0].label);
+  };
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function pollOrdersSilent() {
+    if (isPolling || document.hidden || cekKonfigurasi() || !getToken()) return;
+    isPolling = true;
+    try {
+      const out = await api({ aksi: "list" });
+      const newList = out.pesanan || [];
+      detectNewOrders(newList);
+      rows = newList;
+      setConnStatus(true, "Terhubung");
+      updateNotifBell();
+      if (activeView === "dash") {
+        renderTabs();
+        render();
+        renderDashboard();
+      }
+    } catch (e) {
+      // diam saja saat polling background gagal sementara
+    } finally {
+      isPolling = false;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(pollOrdersSilent, POLL_MS);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && getToken() && !cekKonfigurasi()) pollOrdersSilent();
+  });
+
   async function load() {
     updateBanner();
     if (cekKonfigurasi()) return;
@@ -1809,9 +2008,12 @@
         api({ aksi: "list" }),
         api({ aksi: "getSettingsAdmin" }).catch(() => ({}))
       ]);
-      rows = listOut.pesanan || [];
+      const newList = listOut.pesanan || [];
+      detectNewOrders(newList);
+      rows = newList;
       if (setOut.link_sheet) setSheetUrl(setOut.link_sheet);
       setConnStatus(true, "Terhubung");
+      updateNotifBell();
       renderTabs();
       render();
       renderDashboard();
@@ -1870,6 +2072,7 @@
     } else {
       showView("dash");
       load();
+      startPolling();
     }
   }
 
@@ -1887,6 +2090,10 @@
   $("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnUnlock").click(); });
 
   $("btnLogout").onclick = () => {
+    stopPolling();
+    notifQueue = [];
+    currentNotifOrder = null;
+    if ($("newOrderPopup")) $("newOrderPopup").classList.remove("on");
     localStorage.removeItem(TOKEN_KEY);
     $("appView").classList.remove("on");
     $("tokenInput").value = "";
