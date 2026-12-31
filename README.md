@@ -44,6 +44,7 @@ Foto produk tidak disimpan di sheet sebagai file, melainkan link Google Drive (h
 | Harga | Harga satuan (angka) |
 | Stok | Stok tersedia (0 = tidak dibatasi) |
 | Gambar | URL foto produk di Google Drive |
+| Tipe | `kain` (tanpa ukuran) atau `baju` (ukuran S/M/L/XL/XXL) |
 
 Aksi Apps Script terkait:
 
@@ -51,6 +52,23 @@ Aksi Apps Script terkait:
 - `saveProdukFoto` — butuh `token` admin, upsert baris produk (Kode, Nama, Harga, Stok, Gambar) ke sheet `Produk`.
 
 Di admin: tab **Produk & Foto** menampilkan semua produk dari `PRODUK` + data sheet, tombol **Upload foto** mengirim file ke Worker (field `file`, `prefix: batikbmkg-produk`, `secret`), lalu URL-nya disimpan lewat `saveProdukFoto`. Tombol **Hapus** mengosongkan kolom Gambar.
+
+## Form produk & jumlah (default kosong)
+
+Awalnya daftar produk di form **kosong** (`#produkEmpty` menampilkan petunjuk). Pembeli memilih dari kartu katalog lewat tombol **Pilih produk** → baris produk otomatis ditambahkan ke form (qty = 1). Kalau produk sudah ada di daftar, klik lagi akan menambah qty-nya. Tombol **+ Tambah produk lain** membuat baris kosong baru.
+
+## Ukuran baju (S/M/L/XL/XXL)
+
+Produk yang bertipe **baju** (field `tipe: "baju"`) otomatis punya pilihan ukuran `S / M / L / XL / XXL` di baris form. Daftar ukuran ada di `config.js` → `UKURAN_BAJU`.
+
+Produk kain / jilbab / bisban tidak memakai ukuran (`tipe: "kain"`).
+
+Di admin → tab **Produk & Foto**:
+
+- Tombol **Jadikan Baju Batik / Jadikan Kain** untuk mengganti tipe produk (disimpan di kolom `Tipe` sheet `Produk`).
+- Tombol **+ Tambah Baju Batik** untuk membuat produk baju baru (kode dibuat dari nama, tipe `baju`, harga dari input). Setelah ditambah, upload fotonya lewat tombol Upload Foto.
+
+Saat dipesan, ukuran ikut tercatat: ringkasan di sheet `Pesanan` jadi `Kain Batik ... L 2 pcs`, dan sheet `DetailUkuran` menyimpan `KODE UKURAN`.
 
 ## Katalog produk (carousel)
 

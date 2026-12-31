@@ -1,20 +1,26 @@
 /* =========================================================
    KONFIGURASI OFFICIAL BATIK BMKG
-   → Isi 2 baris di bawah ini dengan milikmu (lihat README.md)
+   Isi 2 baris di bawah ini dengan milikmu (lihat README.md)
    ========================================================= */
 window.CONFIG = {
   // URL Web App hasil deploy Google Apps Script (diakhiri /exec)
   WEB_APP_URL: "https://script.google.com/macros/s/GANTI_DENGAN_URL_ANDA/exec",
 
-  // Token rahasia — HARUS sama dengan yang ditulis di Code.gs (var SECRET)
+  // Token rahasia - HARUS sama dengan yang ditulis di Code.gs (var SECRET)
   SECRET: "ganti-token-rahasia",
 
-  // Token halaman admin (admin.html) — boleh beda dari SECRET
+  // Token halaman admin (admin.html) - boleh beda dari SECRET
   ADMIN_TOKEN: "admin-batik-123",
+
+  // ---------- UKURAN BAJU (khusus produk "Baju Batik") ----------
+  // Pilihan ukuran yang muncul kalau produk bertipe "baju" (diatur dari admin).
+  // Produk kain/jilbab/bisban tidak pakai ukuran.
+  UKURAN_BAJU: ["S", "M", "L", "XL", "XXL"],
 
   // ---------- PRODUK (katalog) ----------
   // Harga & stok mengacu ke Laporan Persediaan Stok Barang Desember 2026.
   // stok: 0 = tidak dibatasi (bebas dipesan), > 0 = dibatasi sejumlah itu.
+  // tipe: "kain" (default) | "baju" -> kalau "baju", pembeli pilih ukuran S/M/L/XL/XXL.
   // Boleh tambah/kurangi item; urutan tampil = urutan di sini.
   PRODUK: [
     {
@@ -23,6 +29,7 @@ window.CONFIG = {
       harga: 140000,
       stok: 433,
       unit: "pcs",
+      tipe: "kain",
       deskripsi: "Kain batik printing premium 3 meter, nyaman dipakai harian & seragam.",
       gambar: ""
     },
@@ -32,6 +39,7 @@ window.CONFIG = {
       harga: 160000,
       stok: 20,
       unit: "pcs",
+      tipe: "kain",
       deskripsi: "Kain batik DWP BMKG potongan XXL.",
       gambar: ""
     },
@@ -41,6 +49,7 @@ window.CONFIG = {
       harga: 30000,
       stok: 347,
       unit: "pcs",
+      tipe: "kain",
       deskripsi: "Jilbab batik DWP BMKG, motif serasi dengan kain batiknya.",
       gambar: ""
     },
@@ -50,6 +59,7 @@ window.CONFIG = {
       harga: 19000,
       stok: 0,
       unit: "pcs",
+      tipe: "kain",
       deskripsi: "Bisban (kain penutup kepala) untuk seragam.",
       gambar: ""
     },
@@ -59,6 +69,7 @@ window.CONFIG = {
       harga: 320000,
       stok: 0,
       unit: "pcs",
+      tipe: "kain",
       deskripsi: "Kain batik DWP Nasional 3 meter.",
       gambar: ""
     }

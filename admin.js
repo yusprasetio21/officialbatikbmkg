@@ -371,10 +371,121 @@
       }));
   }
 
+  function simpanProduk(p, patch) {
+    return api({
+      aksi: "saveProdukFoto",
+      kode: p.kode,
+      nama: patch.nama !== undefined ? patch.nama : (p.nama || p.kode),
+      harga: patch.harga !== undefined ? Number(patch.harga) || 0 : Number(p.harga) || 0,
+      stok: patch.stok !== undefined ? Number(patch.stok) || 0 : Number(p.stok) || 0,
+      gambar: patch.gambar !== undefined ? patch.gambar : (p.gambar || ""),
+      tipe: patch.tipe !== undefined ? patch.tipe : (p.tipe || "kain")
+    });
+  }
+
+  function buatFotoItem(p, box, reload) {
+    const item = document.createElement("div");
+    item.className = "foto-item";
+
+    const thumb = document.createElement("div");
+    thumb.className = "foto-thumb";
+    if (p.gambar) {
+      const im = document.createElement("img");
+      im.src = p.gambar; im.alt = p.nama || p.kode;
+      thumb.appendChild(im);
+    } else {
+      thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+    }
+
+    const baju = String(p.tipe || "kain").toLowerCase() === "baju";
+
+    const info = document.createElement("div");
+    info.className = "foto-info";
+    info.innerHTML = '<b>' + esc(p.nama || p.kode) + '</b>' +
+      '<small>' + esc(p.kode || "") + ' &middot; ' + rp(p.harga) + '</small>' +
+      '<small style="display:block;margin-top:2px">Tipe: <b>' + (baju ? "Baju Batik (ukuran S XXL)" : "Kain / lainnya") + '</b></small>';
+
+    const acts = document.createElement("div");
+    acts.className = "foto-acts";
+
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = "image/*";
+
+    const btnUp = document.createElement("button");
+    btnUp.type = "button"; btnUp.className = "btn btn-primary"; btnUp.textContent = "Upload Foto";
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button"; btnDel.className = "btn btn-ghost"; btnDel.textContent = "Hapus Foto";
+    btnDel.style.display = p.gambar ? "" : "none";
+
+    const btnTipe = document.createElement("button");
+    btnTipe.type = "button"; btnTipe.className = "btn btn-ghost";
+    btnTipe.textContent = baju ? "Jadikan Kain" : "Jadikan Baju Batik";
+    btnTipe.title = "Produk 'Baju Batik' memakai pilihan ukuran S/M/L/XL/XXL saat dibeli";
+
+    btnUp.addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const f = input.files[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) { toast("Ukuran foto maksimal 5 MB", "bad"); input.value = ""; return; }
+      btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span>Upload.';
+      try {
+        const url = await uploadFotoProduk(f);
+        await simpanProduk(p, { gambar: url });
+        p.gambar = url;
+        thumb.innerHTML = "";
+        const im = document.createElement("img");
+        im.src = url; im.alt = p.nama || p.kode;
+        thumb.appendChild(im);
+        btnDel.style.display = "";
+        toast("Foto " + (p.nama || p.kode) + " tersimpan", "good");
+      } catch (e) {
+        toast(e.message || "Gagal upload", "bad");
+      } finally {
+        btnUp.disabled = false; btnUp.textContent = "Upload Foto";
+        input.value = "";
+      }
+    });
+
+    btnDel.addEventListener("click", async () => {
+      btnDel.disabled = true;
+      try {
+        await simpanProduk(p, { gambar: "" });
+        p.gambar = "";
+        thumb.innerHTML = "";
+        thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+        btnDel.style.display = "none";
+        toast("Foto dihapus", "good");
+      } catch (e) {
+        toast(e.message || "Gagal hapus", "bad");
+      } finally {
+        btnDel.disabled = false;
+      }
+    });
+
+    btnTipe.addEventListener("click", async () => {
+      btnTipe.disabled = true;
+      const baru = baju ? "kain" : "baju";
+      try {
+        await simpanProduk(p, { tipe: baru });
+        p.tipe = baru;
+        toast((p.nama || p.kode) + " sekarang: " + (baru === "baju" ? "Baju Batik (ada ukuran)" : "Kain"), "good");
+        reload();
+      } catch (e) {
+        toast(e.message || "Gagal simpan tipe", "bad");
+        btnTipe.disabled = false;
+      }
+    });
+
+    acts.append(input, btnUp, btnDel, btnTipe);
+    item.append(thumb, info, acts);
+    box.appendChild(item);
+  }
+
   async function renderFotoProduk() {
     const box = $("fotoList");
     if (!box) return;
-    box.innerHTML = '<div class="empty">Memuat produk…</div>';
+    box.innerHTML = '<div class="empty">Memuat produk.</div>';
     $("fotoMsg").textContent = "";
 
     // 1. daftar produk dari config.js
@@ -385,10 +496,17 @@
       const out = await api({ aksi: "getProduk" });
       const dariSheet = out.produk || [];
       if (dariSheet.length) {
-        // gabung: foto dari sheet menimpa yang di config
+        // gabung: foto & tipe dari sheet menimpa yang di config
         produk = produk.map((p) => {
           const s = dariSheet.find((x) => String(x.kode).toLowerCase() === String(p.kode).toLowerCase());
-          return s ? Object.assign({}, p, { gambar: s.gambar || p.gambar || "" }) : p;
+          return s ? Object.assign({}, p, { gambar: s.gambar || p.gambar || "", tipe: s.tipe || p.tipe || "kain" }) : p;
+        });
+        // produk yang hanya ada di sheet (dibuat dari admin)
+        dariSheet.forEach((s) => {
+          if (!produk.find((p) => String(p.kode).toLowerCase() === String(s.kode).toLowerCase())) {
+            produk.push({ kode: s.kode, nama: s.nama, harga: s.harga, stok: s.stok, unit: "pcs",
+                          tipe: s.tipe || "kain", deskripsi: "", gambar: s.gambar || "" });
+          }
         });
       }
     } catch (e) {
@@ -401,86 +519,33 @@
     }
 
     box.innerHTML = "";
-    produk.forEach((p) => {
-      const item = document.createElement("div");
-      item.className = "foto-item";
 
-      const thumb = document.createElement("div");
-      thumb.className = "foto-thumb";
-      if (p.gambar) {
-        const im = document.createElement("img");
-        im.src = p.gambar; im.alt = p.nama || p.kode;
-        thumb.appendChild(im);
-      } else {
-        thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+    // tombol tambah produk baru (Baju Batik) di atas daftar
+    const bar = document.createElement("div");
+    bar.className = "row-actions";
+    bar.style.marginBottom = "12px";
+    const btnAdd = document.createElement("button");
+    btnAdd.type = "button"; btnAdd.className = "btn btn-ghost btn-sm";
+    btnAdd.textContent = "+ Tambah Baju Batik";
+    btnAdd.onclick = async () => {
+      const nama = prompt("Nama produk baju (mis. Baju Batik DWP BMKG):");
+      if (!nama || !nama.trim()) return;
+      const kode = nama.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const harga = parseInt(prompt("Harga per pcs (angka, mis. 250000):") || "0", 10) || 0;
+      try {
+        await api({ aksi: "saveProdukFoto", kode: kode, nama: nama.trim(), harga: harga,
+                    stok: 0, gambar: "", tipe: "baju" });
+        toast("Produk baju ditambahkan: " + nama.trim(), "good");
+        renderFotoProduk();
+      } catch (e) {
+        toast(e.message || "Gagal tambah produk", "bad");
       }
+    };
+    bar.appendChild(btnAdd);
+    box.appendChild(bar);
 
-      const info = document.createElement("div");
-      info.className = "foto-info";
-      info.innerHTML = '<b>' + esc(p.nama || p.kode) + '</b>' +
-        '<small>' + esc(p.kode || "") + ' · ' + rp(p.harga) + '</small>';
-
-      const acts = document.createElement("div");
-      acts.className = "foto-acts";
-
-      const input = document.createElement("input");
-      input.type = "file"; input.accept = "image/*";
-
-      const btnUp = document.createElement("button");
-      btnUp.type = "button"; btnUp.className = "btn btn-primary"; btnUp.textContent = "Upload Foto";
-
-      const btnDel = document.createElement("button");
-      btnDel.type = "button"; btnDel.className = "btn btn-ghost"; btnDel.textContent = "Hapus Foto";
-      btnDel.style.display = p.gambar ? "" : "none";
-
-      btnUp.addEventListener("click", () => input.click());
-      input.addEventListener("change", async () => {
-        const f = input.files[0];
-        if (!f) return;
-        if (f.size > 5 * 1024 * 1024) { toast("Ukuran foto maksimal 5 MB", "bad"); input.value = ""; return; }
-        btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span>Upload…';
-        try {
-          const url = await uploadFotoProduk(f);
-          await api({ aksi: "saveProdukFoto", kode: p.kode, nama: p.nama || p.kode,
-                      harga: Number(p.harga) || 0, stok: Number(p.stok) || 0, gambar: url });
-          p.gambar = url;
-          thumb.innerHTML = "";
-          const im = document.createElement("img");
-          im.src = url; im.alt = p.nama || p.kode;
-          thumb.appendChild(im);
-          btnDel.style.display = "";
-          toast("Foto " + (p.nama || p.kode) + " tersimpan", "good");
-        } catch (e) {
-          toast(e.message || "Gagal upload", "bad");
-        } finally {
-          btnUp.disabled = false; btnUp.textContent = "Upload Foto";
-          input.value = "";
-        }
-      });
-
-      btnDel.addEventListener("click", async () => {
-        btnDel.disabled = true;
-        try {
-          await api({ aksi: "saveProdukFoto", kode: p.kode, nama: p.nama || p.kode,
-                      harga: Number(p.harga) || 0, stok: Number(p.stok) || 0, gambar: "" });
-          p.gambar = "";
-          thumb.innerHTML = "";
-          thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
-          btnDel.style.display = "none";
-          toast("Foto dihapus", "good");
-        } catch (e) {
-          toast(e.message || "Gagal hapus", "bad");
-        } finally {
-          btnDel.disabled = false;
-        }
-      });
-
-      acts.append(input, btnUp, btnDel);
-      item.append(thumb, info, acts);
-      box.appendChild(item);
-    });
+    produk.forEach((p) => buatFotoItem(p, box, renderFotoProduk));
   }
-
   /* ---------- PENGATURAN ---------- */
   function showView(v) {
     const dash = $("viewDash"), set = $("viewSettings"), foto = $("viewFoto");

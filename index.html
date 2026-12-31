@@ -81,6 +81,7 @@
   .p-kode{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);font-weight:700}
   .p-nama{font-family:"Playfair Display",serif;font-size:17px;font-weight:600;line-height:1.25}
   .p-desk{font-size:12.5px;color:var(--mut);flex:1}
+.p-size{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;color:var(--gold-d);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin:2px 0 2px}
   .p-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px}
   .p-harga{font-family:"Playfair Display",serif;font-size:20px;font-weight:700;color:var(--brown)}
   .p-harga small{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--mut)}
@@ -104,17 +105,23 @@
   .kat-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s}
   .kat-dots i.on{background:var(--gold);width:18px;border-radius:99px}
 
+  .produk-empty{border:1px dashed var(--line);border-radius:14px;padding:16px;text-align:center;
+    color:var(--mut);font-size:13px;background:var(--soft);margin-bottom:10px}
   /* ---------- BARIS PILIH PRODUK (form) ---------- */
-  .produk-row{display:grid;grid-template-columns:1fr 128px 44px;gap:10px;align-items:center;
+  .produk-row{display:grid;grid-template-columns:1fr 96px 78px 44px;gap:10px;align-items:center;
     background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
   .produk-row select{min-width:0;font-size:13.5px}
   .produk-row input[type=number]{text-align:center;font-size:14px;font-weight:700;padding:12px 6px}
+  .produk-row .size-wrap{display:block}
+  .produk-row .size-wrap select{width:100%;text-align:center;text-align-last:center;font-weight:700}
+  .produk-row .size-wrap[style*="none"]{display:none}
   .produk-row .sub{grid-column:1/-1;font-size:11.5px;color:var(--mut);font-weight:600;
     display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:7px;margin-top:2px}
   .produk-row .sub b{color:var(--brown);font-size:13px;font-family:"Playfair Display",serif}
   .produk-row .btn-del{height:44px;padding:0;width:44px;display:grid;place-items:center}
   @media(max-width:520px){
-    .produk-row{grid-template-columns:1fr 92px 40px;gap:7px;padding:9px}
+    .produk-row{grid-template-columns:1fr 72px 64px 40px;gap:6px;padding:8px}
+    .produk-row select{font-size:12.5px}
     .produk-row .btn-del{width:40px}
   }
 
@@ -151,7 +158,6 @@
   input:focus,textarea:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(29,111,184,.16)}
   input::placeholder,textarea::placeholder{color:#9db2c4}
   textarea{resize:vertical;min-height:84px}
-  .ukuran-row{display:grid;grid-template-columns:1fr 110px 42px;gap:8px;align-items:center;margin-bottom:8px}
   .btn{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:14px;font-family:inherit;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .btn-primary{background:var(--brown);color:#fff}
   .btn-primary:hover{background:#0b3a63}
@@ -331,9 +337,10 @@
         <div class="step-tag"><span>2</span> Pesanan &amp; Produk</div>
         <h3>Produk &amp; jumlah pesanan</h3>
 
+        <div id="produkEmpty" class="produk-empty">Belum ada produk dipilih. Klik <b>Pilih produk</b> pada kartu katalog di atas, atau tekan <b>+ Tambah produk lain</b>.</div>
         <div id="produkList"></div>
         <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk lain</button>
-        <div class="hint" id="hintMin">Pilih produk di kolom kiri, isi jumlahnya. Tekan <b>+ Tambah produk lain</b> untuk menggabungkan beberapa produk dalam satu pesanan.</div>
+        <div class="hint" id="hintMin">Isi jumlah per produk. Produk <b>Baju Batik</b> punya pilihan ukuran <b>S / M / L / XL / XXL</b>. Tekan <b>+ Tambah produk lain</b> untuk menggabungkan beberapa produk dalam satu pesanan.</div>
 
         <div class="total">
           <div>

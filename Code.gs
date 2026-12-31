@@ -32,7 +32,7 @@ var HEADERS_PESANAN = [
 var HEADERS_UKURAN = ["No. Pesanan", "Produk", "Jumlah", "Subtotal"];
 
 /* Header tabel Produk (foto produk untuk katalog) */
-var HEADERS_PRODUK = ["Kode", "Nama", "Harga", "Stok", "Gambar"];
+var HEADERS_PRODUK = ["Kode", "Nama", "Harga", "Stok", "Gambar", "Tipe"];
 
 /* Peta kolom Pesanan (1-based) */
 var COL = {
@@ -94,7 +94,7 @@ function tulisPengaturan_(data) {
 }
 
 function doGet(e) {
-  return json_({ ok: true, app: "Beli Batik BMKG", pesan: "Backend aktif." });
+  return json_({ ok: true, app: "Official Batik BMKG", pesan: "Backend aktif." });
 }
 
 function doPost(e) {
@@ -142,7 +142,8 @@ function aksiGetProduk_() {
       nama: String(data[i][1] || ""),
       harga: Number(data[i][2]) || 0,
       stok: Number(data[i][3]) || 0,
-      gambar: String(data[i][4] || "")
+      gambar: String(data[i][4] || ""),
+      tipe: String(data[i][5] || "kain")
     });
   }
   return json_({ ok: true, produk: out });
@@ -155,6 +156,8 @@ function aksiSaveProdukFoto_(data) {
   var harga = Number(data.harga || 0);
   var stok = Number(data.stok || 0);
   var gambar = String(data.gambar || "").trim();
+  var tipe = String(data.tipe || "kain").trim().toLowerCase();
+  if (tipe !== "baju") tipe = "kain";
   if (!kode) return json_({ ok: false, error: "Kode produk kosong." });
 
   var sh = getSheet_(SHEET_PRODUK, HEADERS_PRODUK);
@@ -171,11 +174,12 @@ function aksiSaveProdukFoto_(data) {
     sh.getRange(r, 3).setValue(harga);
     sh.getRange(r, 4).setValue(stok);
     sh.getRange(r, 5).setValue(gambar);
+    sh.getRange(r, 6).setValue(tipe);
   } else {
-    sh.appendRow([kode, nama, harga, stok, gambar]);
+    sh.appendRow([kode, nama, harga, stok, gambar, tipe]);
     formatBaris_(sh, sh.getLastRow());
   }
-  return json_({ ok: true, kode: kode, gambar: gambar });
+  return json_({ ok: true, kode: kode, gambar: gambar, tipe: tipe });
 }
 /* ---------- Aksi 6: ambil pengaturan (publik, tanpa secret sensitif) ---------- */
 function aksiGetSettings_() {
@@ -228,8 +232,9 @@ function aksiPesanan_(data) {
 
     totalPcs += q;
     total += sub;
-    detail.push({ kode: kodeIt, nama: namaIt, unit: unitIt, qty: q, harga: hargaIt, subtotal: sub });
-    ringkasArr.push(namaIt + " " + q + " " + unitIt);
+    var ukuranIt = String(it.ukuran || "").trim().toUpperCase();
+    detail.push({ kode: kodeIt, nama: namaIt, unit: unitIt, ukuran: ukuranIt, qty: q, harga: hargaIt, subtotal: sub });
+    ringkasArr.push(namaIt + (ukuranIt ? " " + ukuranIt : "") + " " + q + " " + unitIt);
   }
 
   if (totalPcs <= 0) return json_({ ok: false, error: "Jumlah pcs minimal 1." });
@@ -252,7 +257,8 @@ function aksiPesanan_(data) {
   var shU = getSheet_(SHEET_UKURAN, HEADERS_UKURAN);
   for (var j = 0; j < detail.length; j++) {
     var d = detail[j];
-    shU.appendRow([nomor, (d.kode || d.nama), d.qty, d.subtotal]);
+    var kodeDetail = (d.kode || d.nama) + (d.ukuran ? " " + d.ukuran : "");
+    shU.appendRow([nomor, kodeDetail, d.qty, d.subtotal]);
     formatBaris_(shU, shU.getLastRow());
   }
 

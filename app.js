@@ -28,6 +28,11 @@
     const p = produkByKode(kode);
     return (p && p.unit) || "pcs";
   }
+  /* Ukuran baju (S/M/L/XL/XXL) hanya untuk produk bertipe "baju" */
+  const UKURAN_BAJU = Array.isArray(C.UKURAN_BAJU) && C.UKURAN_BAJU.length
+    ? C.UKURAN_BAJU
+    : ["S", "M", "L", "XL", "XXL"];
+  function isBaju(p) { return !!p && String(p.tipe || "").toLowerCase() === "baju"; }
 
   $("judulApp").textContent = C.NAMA_APP || "Official Batik BMKG";
   document.title = C.NAMA_APP || "Official Batik BMKG";
@@ -77,6 +82,7 @@
       body.innerHTML =
         '<div class="p-kode">' + esc(p.kode || "") + '</div>' +
         '<div class="p-nama">' + esc(p.nama || "") + '</div>' +
+        (isBaju(p) ? '<div class="p-size">Baju &middot; ukuran ' + esc(UKURAN_BAJU.join(" / ")) + '</div>' : '') +
         '<div class="p-desk">' + esc(p.deskripsi || "") + '</div>' +
         '<div class="p-foot">' +
           '<div class="p-harga">' + rp(p.harga) + ' <small>/ ' + esc(p.unit || "pcs") + '</small></div>' +
@@ -86,7 +92,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn btn-gold p-beli";
-      btn.textContent = "Pilih produk ini";
+      btn.textContent = "Pilih produk";
       btn.addEventListener("click", () => {
         tambahProduk(p.kode);
         const tgt = document.getElementById("pesan");
@@ -108,10 +114,28 @@
       if (!dariSheet.length) return;
       dariSheet.forEach((s) => {
         const p = PRODUK.find((x) => String(x.kode).toLowerCase() === String(s.kode).toLowerCase());
-        if (p && s.gambar) p.gambar = s.gambar;
+        if (!p) {
+          // produk baru yang dibuat dari admin (mis. Baju Batik)
+          if (String(s.kode || "").trim()) {
+            PRODUK.push({
+              kode: s.kode,
+              nama: s.nama || s.kode,
+              harga: Number(s.harga) || 0,
+              stok: Number(s.stok) || 0,
+              unit: "pcs",
+              tipe: s.tipe || "kain",
+              deskripsi: "",
+              gambar: s.gambar || ""
+            });
+          }
+          return;
+        }
+        if (s.gambar) p.gambar = s.gambar;
+        if (s.tipe) p.tipe = s.tipe;
       });
       renderKatalog();
       initCarousel();
+      refreshSemuaBaris();
     } catch (e) { /* pakai gambar dari config.js */ }
   }
 
@@ -167,29 +191,74 @@
     return updateBtns;
   }
 
-  /* ---------- 2. Baris produk dinamis ---------- */
+  /* ---------- 2. Baris produk dinamis (default kosong) ---------- */
   const listEl = $("produkList");
+  const emptyEl = $("produkEmpty");
 
-  function buatBaris(kodeDefault) {
+  function setEmpty() {
+    if (emptyEl) emptyEl.style.display = listEl.children.length ? "none" : "";
+  }
+
+  /* Isi ulang pilihan produk di baris yang sudah ada (setelah PRODUK berubah
+     karena data sheet Produk termuat / ada produk baju baru dari admin). */
+  function refreshSemuaBaris() {
+    listEl.querySelectorAll(".produk-row").forEach((row) => {
+      const sel = row.querySelector("select");
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = "";
+      const o0 = document.createElement("option");
+      o0.value = ""; o0.textContent = "-- Pilih produk --";
+      sel.appendChild(o0);
+      PRODUK.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.kode;
+        o.textContent = p.nama + " - " + rp(p.harga);
+        sel.appendChild(o);
+      });
+      sel.value = PRODUK.some((p) => p.kode === cur) ? cur : "";
+      sel.dispatchEvent(new Event("change"));
+    });
+  }
+
+  /* Sisipkan / tambah satu baris. kode = "" -> belum memilih produk. */
+  function buatBaris(kode, sizeDefault) {
     if (!PRODUK.length) return;
     const row = document.createElement("div");
     row.className = "produk-row";
 
     const sel = document.createElement("select");
+    sel.setAttribute("aria-label", "Pilih produk");
+    const o0 = document.createElement("option");
+    o0.value = "";
+    o0.textContent = "-- Pilih produk --";
+    sel.appendChild(o0);
     PRODUK.forEach((p) => {
       const o = document.createElement("option");
       o.value = p.kode;
-      o.textContent = p.nama + " — " + rp(p.harga);
-      if (p.kode === kodeDefault) o.selected = true;
+      o.textContent = p.nama + " - " + rp(p.harga);
       sel.appendChild(o);
     });
+    if (kode) sel.value = kode;
 
     const qty = document.createElement("input");
     qty.type = "number"; qty.min = "1"; qty.value = "1"; qty.inputMode = "numeric";
     qty.setAttribute("aria-label", "Jumlah");
 
+    const sizeWrap = document.createElement("div");
+    sizeWrap.className = "size-wrap";
+    const sizeSel = document.createElement("select");
+    sizeSel.setAttribute("aria-label", "Ukuran");
+    UKURAN_BAJU.forEach((u) => {
+      const o = document.createElement("option");
+      o.value = u; o.textContent = u;
+      sizeSel.appendChild(o);
+    });
+    if (sizeDefault) sizeSel.value = sizeDefault;
+    sizeWrap.appendChild(sizeSel);
+
     const del = document.createElement("button");
-    del.type = "button"; del.className = "btn-del"; del.textContent = "×";
+    del.type = "button"; del.className = "btn-del"; del.textContent = "x";
     del.title = "Hapus baris";
 
     const sub = document.createElement("div");
@@ -201,44 +270,67 @@
       const q = parseInt(qty.value, 10) || 0;
       const satuan = Number(p.harga) || 0;
       const total = satuan * q;
-      sub.querySelector(".sub-lbl").textContent =
-        q + " " + (p.unit || "pcs") + " × " + rp(satuan);
-      sub.querySelector(".sub-val").textContent = rp(total);
+      const baju = isBaju(p) && sel.value;
+      sizeWrap.style.display = baju ? "" : "none";
+      sub.querySelector(".sub-lbl").textContent = p.kode
+        ? (q + " " + (p.unit || "pcs") + (baju ? " (" + sizeSel.value + ")" : "") + " x " + rp(satuan))
+        : "Pilih produk dulu";
+      sub.querySelector(".sub-val").textContent = p.kode ? rp(total) : "Rp 0";
     }
 
-    del.addEventListener("click", () => {
-      if (listEl.children.length > 1) row.remove(); else { qty.value = "1"; }
-      hitungTotal();
-    });
+    del.addEventListener("click", () => { row.remove(); setEmpty(); hitungTotal(); });
     sel.addEventListener("change", () => { refreshSub(); hitungTotal(); });
     qty.addEventListener("input", () => { refreshSub(); hitungTotal(); });
+    sizeSel.addEventListener("change", () => { refreshSub(); hitungTotal(); });
 
-    row.append(sel, qty, del, sub);
+    row.append(sel, qty, sizeWrap, del, sub);
     listEl.appendChild(row);
+    setEmpty();
     refreshSub();
     hitungTotal();
   }
 
+  /* Tombol "Pilih produk" di kartu katalog.
+     Kalau baris belum ada, isi baris kosong pertama; kalau produk sudah ada
+     barisnya, tambah qty-nya; kalau sudah ada produk lain, buat baris baru. */
   function tambahProduk(kode) {
-    buatBaris(kode || KODE_DEFAULT);
+    if (!kode) return;
+    const rows = listEl.querySelectorAll(".produk-row");
+    for (let i = 0; i < rows.length; i++) {
+      const sel = rows[i].querySelector("select");
+      if (sel && sel.value === kode) {
+        const q = rows[i].querySelector("input[type=number]");
+        if (q) { q.value = (parseInt(q.value, 10) || 0) + 1; q.dispatchEvent(new Event("input")); }
+        return;
+      }
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const sel = rows[i].querySelector("select");
+      if (sel && !sel.value) { sel.value = kode; sel.dispatchEvent(new Event("change")); return; }
+    }
+    buatBaris(kode);
   }
 
   const addProdukBtn = $("addProduk");
   if (addProdukBtn) addProdukBtn.addEventListener("click", () => buatBaris());
-
   /* ---------- 3. Hitung total ---------- */
   function kumpulkanPesanan() {
     const items = [];
-    listEl.querySelectorAll(".ukuran-row").forEach((row) => {
-      const kode = row.querySelector("select").value;
-      const qty = parseInt(row.querySelector("input").value, 10) || 0;
+    listEl.querySelectorAll(".produk-row").forEach((row) => {
+      const sel = row.querySelector("select");
+      const kode = sel ? sel.value : "";
+      if (!kode) return;
+      const qty = parseInt(row.querySelector("input[type=number]").value, 10) || 0;
       if (qty > 0) {
         const p = produkByKode(kode) || {};
+        const sizeSel = row.querySelector(".size-wrap select");
+        const ukuran = (isBaju(p) && sizeSel) ? sizeSel.value : "";
         items.push({
           kode: kode,
           nama: p.nama || kode,
           harga: Number(p.harga) || 0,
           unit: p.unit || "pcs",
+          ukuran: ukuran,
           qty: qty
         });
       }
@@ -348,7 +440,7 @@
     if (!/^[0-9+\-\s]{8,18}$/.test(hp)) return "No. HP tidak valid (min 8 angka).";
     if (alamat.length < 8) return "Alamat pengiriman terlalu pendek.";
     const { items, totalPcs } = kumpulkanPesanan();
-    if (!items.length) return "Pilih minimal 1 produk dengan jumlah > 0.";
+    if (!items.length) return "Pilih minimal 1 produk dari katalog (atau tambah baris produk) dengan jumlah > 0.";
     if (totalPcs < (C.MIN_PCS || 1)) return "Minimal pemesanan " + (C.MIN_PCS || 1) + " pcs.";
     return "";
   }
@@ -424,7 +516,7 @@
         setTimeout(() => {
           $("form").reset();
           listEl.innerHTML = "";
-          buatBaris(KODE_DEFAULT);
+          setEmpty();
           nomorPesananAktif = null;
           LOKASI.lat = ""; LOKASI.lon = ""; LOKASI.kota = "";
           if (pickMarker) pickMarker.remove(); pickMarker = null;
@@ -635,6 +727,6 @@
   renderKatalog();
   initCarousel();
   muatFotoProduk();
-  buatBaris(KODE_DEFAULT);
+  setEmpty();
   muatPengaturanPublik();
 })();
