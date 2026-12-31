@@ -829,7 +829,7 @@
         <div class="card-head">
           <div>
             <h2>Slider Halaman Utama</h2>
-            <p class="mut" style="margin:3px 0 0">Foto &amp; harga otomatis mengikuti produk yang dipilih. Tersimpan di tab <b>Pengaturan</b> Google Sheet.</p>
+            <p class="mut" style="margin:3px 0 0">Foto &amp; teks banner diatur khusus di sini (terpisah dari foto produk, tanpa harga/stok). Tersimpan di Google Sheet.</p>
           </div>
           <div class="row-actions" style="margin-top:0">
             <button class="btn btn-ghost btn-sm" id="btnAddSlide" type="button">+ Tambah Slide</button>
@@ -884,8 +884,11 @@
           <button class="btn btn-ghost btn-sm" id="btnTestSet" type="button">Tes Koneksi</button>
         </div>
         <div class="hint" id="urlStatus"></div>
-        <div class="codebox" id="configSnippet" style="display:none"></div>
-        <div class="hint">Agar aktif otomatis untuk <b>semua pembeli</b> di Vercel, salin baris di atas ke <code>config.js</code> lalu redeploy.</div>
+        <div class="codebox" id="configSnippetWrap" style="display:none;align-items:center;justify-content:space-between;gap:10px">
+          <span id="configSnippet" style="word-break:break-all;flex:1"></span>
+          <button class="btn btn-sm" id="btnCopyConfig" type="button" style="background:rgba(255,255,255,.16);color:#fff;padding:5px 12px;flex:0 0 auto">Salin</button>
+        </div>
+        <div class="hint" id="urlGlobalHint">Agar konfigurasi aktif <b>sekali untuk semua browser &amp; HP</b> (tidak dianggap baru di browser lain), tempel baris di atas ke <code>config.js</code> lalu push/redeploy Vercel.</div>
 
         <hr class="divider">
 

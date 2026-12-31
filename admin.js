@@ -18,10 +18,18 @@
   function getToken() { return localStorage.getItem(TOKEN_KEY) || ""; }
   function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 
+  function isValidWebAppUrl(u) {
+    const s = String(u || "").trim();
+    return !!s && s.indexOf("GANTI_DENGAN_URL") === -1 && s.indexOf("/exec") !== -1;
+  }
+
   function getWebAppUrl() {
+    const cfg = String(C.WEB_APP_URL || "").trim();
     const override = String(localStorage.getItem(URL_KEY) || "").trim();
+    // Jika config.js sudah diisi URL resmi, pakai itu agar semua browser konsisten
+    if (isValidWebAppUrl(cfg)) return cfg;
     if (override) return override;
-    return String(C.WEB_APP_URL || "").trim();
+    return cfg;
   }
 
   function getSheetUrl() {
@@ -1517,21 +1525,52 @@
 
   /* ---------- pengaturan & handover URL ---------- */
   function refreshUrlStatus() {
+    const cfg = String(C.WEB_APP_URL || "").trim();
+    const cfgValid = isValidWebAppUrl(cfg);
     const ov = String(localStorage.getItem(URL_KEY) || "").trim();
     const active = getWebAppUrl();
-    const isCfgValid = active && active.indexOf("GANTI_DENGAN_URL") === -1;
-    $("setWebApp").value = isCfgValid ? active : "";
-    $("urlStatus").textContent = ov
-      ? "Sedang memakai URL yang disimpan di browser ini."
-      : (isCfgValid ? "Sedang memakai URL dari config.js." : "Belum terhubung — tempel URL /exec hasil deploy Apps Script.");
-    const snip = $("configSnippet");
-    if (isCfgValid) {
-      snip.textContent = 'WEB_APP_URL: "' + active + '",';
-      snip.style.display = "block";
+    const isActiveValid = isValidWebAppUrl(active);
+    $("setWebApp").value = isActiveValid ? active : "";
+
+    const st = $("urlStatus");
+    if (cfgValid) {
+      st.style.color = "var(--emerald)";
+      st.textContent = "✅ Aktif global dari config.js — otomatis sama di semua browser, HP & pembeli.";
+    } else if (isValidWebAppUrl(ov)) {
+      st.style.color = "var(--warn)";
+      st.textContent = "⚠️ Baru tersimpan di browser ini saja (belum di config.js). Browser lain & HP akan terlihat kosong sampai baris di bawah dipasang di config.js.";
     } else {
-      snip.style.display = "none";
+      st.style.color = "var(--mut)";
+      st.textContent = "Belum terhubung — tempel URL /exec hasil deploy Apps Script.";
+    }
+
+    const wrap = $("configSnippetWrap");
+    const snip = $("configSnippet");
+    if (isActiveValid && wrap && snip) {
+      snip.textContent = 'WEB_APP_URL: "' + active + '",';
+      wrap.style.display = "flex";
+    } else if (wrap) {
+      wrap.style.display = "none";
     }
   }
+
+  if ($("btnCopyConfig")) $("btnCopyConfig").onclick = async () => {
+    const txt = ($("configSnippet") && $("configSnippet").textContent) || "";
+    if (!txt) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand("copy"); document.body.removeChild(ta);
+      }
+      toast("Baris config.js disalin ✓", "good");
+    } catch (e) {
+      toast("Gagal menyalin, salin manual dari kotak hitam.", "bad");
+    }
+  };
 
   async function muatPengaturan() {
     refreshUrlStatus();
