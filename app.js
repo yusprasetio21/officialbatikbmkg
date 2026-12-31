@@ -85,7 +85,7 @@
       }
 
       const promo = (String(p.kode || "").toUpperCase() === String(BONUS.kode || "").toUpperCase() && BONUS.minQty > 0)
-        ? '<div class="p-size" style="background:#eefbf5;border-color:#b8e5cf;color:#167953">Promo: beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
+        ? '<div class="p-size">Beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
         : "";
 
       const body = document.createElement("div");
@@ -521,10 +521,27 @@
     const bi = $("bonusInfo");
     if (bi) {
       if (totalBonus > 0) {
-        bi.textContent = "🎁 Selamat! Anda mendapat BONUS +" + totalBonus + " pcs GRATIS (total diterima: " + (totalPcs + totalBonus) + " pcs).";
+        bi.textContent = "Bonus +" + totalBonus + " pcs gratis (total diterima: " + (totalPcs + totalBonus) + " pcs).";
         bi.style.display = "block";
       } else {
         bi.style.display = "none";
+      }
+    }
+
+    const sumBox = $("summaryItems");
+    if (sumBox) {
+      if (!items.length) {
+        sumBox.innerHTML = '<div class="sum-empty">Belum ada produk dipilih.</div>';
+      } else {
+        sumBox.innerHTML = items.map((it) => {
+          const uk = it.ukuran ? " · Ukuran " + esc(it.ukuran) : "";
+          const bn = it.bonus ? " (+" + it.bonus + " bonus)" : "";
+          return '<div class="sum-item">' +
+            '<div><div class="si-name">' + esc(it.nama) + '</div>' +
+            '<div class="si-meta">' + it.qty + ' ' + esc(it.unit || "pcs") + uk + bn + ' × ' + rp(it.harga) + '</div></div>' +
+            '<div class="si-val">' + rp((Number(it.harga) || 0) * it.qty) + '</div>' +
+          '</div>';
+        }).join("");
       }
     }
     return { items, totalPcs, totalBonus, total };

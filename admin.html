@@ -10,20 +10,22 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root{
-    --bg:#f2f7fa; --paper:#ffffff; --sidebar:#1b4f63; --sidebar-2:#23677d; --sidebar-hover:rgba(255,255,255,.11);
-    --ink:#122b36; --ink-2:#35515e; --mut:#617a86; --line:#d8e6ed; --line-soft:#edf4f8;
-    --brand:#257aa0; --brand-d:#1a5f7d; --brand-soft:#eaf4f9; --sage:#2f8f83; --sage-soft:#eaf6f4; --accent:#d6ae5a;
-    --ok:#167953; --ok-soft:#eefbf5; --ok-line:#b8e5cf;
-    --warn:#9f6a10; --warn-soft:#fefaf0; --warn-line:#f2dba2;
-    --err:#c93333; --err-soft:#fef3f3; --err-line:#f8caca;
-    --shadow:0 1px 3px rgba(27,79,99,.05), 0 8px 24px rgba(27,79,99,.05);
-    --radius:14px; --sw:256px;
+    /* Palet Adminix: off-white stone hangat + kartu putih murni + aksen hijau segar DWP & biru langit BMKG */
+    --bg:#f2f4f2; --paper:#ffffff; --ink:#141918; --ink-2:#3d4745; --mut:#6d7875;
+    --line:#e5e9e6; --line-soft:#f0f3f1;
+    --dark:#141918;
+    --brand:#237a9e; --brand-d:#1a5f7d; --brand-soft:#eaf4f9;
+    --emerald:#0e8c54; --emerald-soft:#e4f6ed; --emerald-line:#bce6d0;
+    --warn:#9f6a10; --warn-soft:#fef8e8; --warn-line:#f2dfad;
+    --err:#c93333; --err-soft:#fdeeee; --err-line:#f7cccc;
+    --shadow:0 2px 10px rgba(20,25,24,.03), 0 8px 24px rgba(20,25,24,.025);
+    --r-card:22px; --r-in:14px; --r-pill:999px;
     --font-ui:"Inter","Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     --font-head:"Plus Jakarta Sans","Inter",system-ui,sans-serif;
     --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
+  html,body{min-height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font-family:var(--font-ui);font-size:13.5px;line-height:1.5;
@@ -32,170 +34,221 @@
   }
   .num{font-variant-numeric:tabular-nums lining-nums}
   .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-  h1,h2,h3{font-family:var(--font-head);letter-spacing:-.02em;margin:0}
+  h1,h2,h3{font-family:var(--font-head);letter-spacing:-.025em;margin:0}
 
   /* ---------- LOGIN ---------- */
-  .lock-screen{min-height:100vh;display:none;place-items:center;padding:24px;background:radial-gradient(circle at 18% 18%,#dceff8 0,#f2f7fa 48%,#eef7f6 100%)}
-  .lock-card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:32px 28px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(15,23,42,.08);text-align:center}
-  .lock-card img{width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid var(--line);padding:6px;object-fit:contain;margin:0 auto 14px;display:block}
-  .lock-card h1{font-size:20px;font-weight:700;margin-bottom:6px}
-  .lock-card input{width:100%;margin:14px 0 12px}
+  .lock-screen{min-height:100vh;display:none;place-items:center;padding:24px;background:var(--bg)}
+  .lock-card{
+    background:var(--paper);border-radius:26px;padding:34px 30px;max-width:390px;width:100%;
+    box-shadow:0 20px 50px rgba(20,25,24,.06);text-align:center;
+  }
+  .lock-card img{width:64px;height:64px;border-radius:18px;background:#f7f9f7;padding:7px;object-fit:contain;margin:0 auto 14px;display:block}
+  .lock-card h1{font-size:21px;font-weight:700;margin-bottom:6px}
+  .lock-card input{width:100%;margin:16px 0 12px}
 
-  /* ---------- SHELL: SIDEBAR + MAIN ---------- */
+  /* ---------- APP SHELL (TOP PILL NAV) ---------- */
   .shell{display:none;min-height:100vh}
-  .shell.on{display:flex}
+  .shell.on{display:block}
 
-  .sidebar{
-    width:var(--sw);flex:0 0 var(--sw);
-    background:linear-gradient(180deg,var(--sidebar) 0%,var(--sidebar-2) 55%,#194c5c 100%);
-    color:#dcecf2;
-    display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40;
-    border-right:1px solid rgba(255,255,255,.1);transition:transform .22s ease;
-    box-shadow:4px 0 24px rgba(27,79,99,.10);
-  }
-  .sb-brand{display:flex;align-items:center;gap:12px;padding:20px 18px 18px;border-bottom:1px solid rgba(255,255,255,.12);position:relative}
-  .sb-brand::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:2px;background:linear-gradient(90deg,#8bd0f0,var(--accent),transparent)}
-  .sb-brand img{width:42px;height:42px;border-radius:12px;background:#fff;padding:3px;object-fit:contain;flex:0 0 auto;box-shadow:0 4px 12px rgba(0,0,0,.15)}
-  .sb-brand .b-title{font-family:var(--font-head);font-size:15px;font-weight:700;color:#fff;line-height:1.25}
-  .sb-brand .b-sub{font-size:11px;color:#b4dce9;margin-top:2px;font-weight:500;letter-spacing:.02em}
+  .wrap{max-width:1360px;margin:0 auto;padding:0 24px 56px}
+  @media(max-width:640px){.wrap{padding:0 14px 44px}}
 
-  .sb-nav{padding:14px 12px;flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px}
-  .sb-group{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:#93c5d6;padding:12px 10px 6px}
-  .sb-group:first-child{padding-top:4px}
-  .nav-item{
-    display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;
-    color:#dcecf2;font-family:var(--font-ui);font-size:13.5px;font-weight:500;
-    padding:10px 12px;border-radius:11px;cursor:pointer;text-align:left;
-    text-decoration:none;transition:background .15s,color .15s;position:relative;
-  }
-  .nav-item:hover{background:var(--sidebar-hover);color:#fff}
-  .nav-item.active{background:rgba(255,255,255,.17);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-  .nav-item.active::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3.5px;border-radius:0 4px 4px 0;background:#8fd4f4}
-  .nav-item svg{width:18px;height:18px;flex:0 0 auto;opacity:.88}
-  .nav-item.active svg{opacity:1;color:#bae6fd}
-  .nav-badge{margin-left:auto;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;background:rgba(143,212,244,.22);color:#e0f4fd;padding:2px 8px;border-radius:999px;border:1px solid rgba(143,212,244,.38)}
-
-  .sb-foot{padding:12px;border-top:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:4px}
-
-  .sb-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:35}
-  .sb-backdrop.on{display:block}
-
-  /* ---------- MAIN AREA ---------- */
-  .main{flex:1;min-width:0;display:flex;flex-direction:column}
   .topbar{
-    position:sticky;top:0;z-index:25;height:66px;padding:0 24px;
-    background:rgba(255,255,255,.88);backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line);
-    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    position:sticky;top:0;z-index:30;padding:14px 0 12px;
+    background:rgba(242,244,242,.88);backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
   }
-  .tb-left{display:flex;align-items:center;gap:12px;min-width:0}
-  .tb-menu{display:none;border:1px solid var(--line);background:#fff;border-radius:9px;width:36px;height:36px;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
-  .tb-title{font-family:var(--font-head);font-size:17px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tb-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb-brand{display:flex;align-items:center;gap:11px;flex:0 0 auto}
+  .tb-brand img{width:38px;height:38px;border-radius:12px;background:#fff;padding:4px;object-fit:contain;box-shadow:var(--shadow)}
+  .tb-brand .b-title{font-family:var(--font-head);font-size:16px;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1.1}
+  .tb-brand .b-sub{font-size:10.5px;color:var(--mut);font-weight:500;margin-top:2px}
+
+  /* Center floating pill nav (Adminix signature) */
+  .pill-nav{
+    display:flex;align-items:center;gap:4px;
+    background:#fff;padding:5px;border-radius:var(--r-pill);
+    box-shadow:var(--shadow);overflow-x:auto;max-width:100%;scrollbar-width:none;
+  }
+  .pill-nav::-webkit-scrollbar{display:none}
+  .nav-item{
+    display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;
+    color:var(--ink-2);font-family:var(--font-ui);font-size:13px;font-weight:500;
+    padding:9px 16px;border-radius:var(--r-pill);cursor:pointer;white-space:nowrap;
+    text-decoration:none;transition:background .15s,color .15s;
+  }
+  .nav-item:hover{background:#f2f4f2;color:var(--ink)}
+  .nav-item.active{background:var(--dark);color:#fff;font-weight:600}
+  .nav-item svg{width:15px;height:15px;flex:0 0 auto}
+  .nav-badge{
+    font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;
+    padding:1px 7px;border-radius:var(--r-pill);background:#f0f3f1;color:var(--ink-2);
+  }
+  .nav-item.active .nav-badge{background:rgba(255,255,255,.2);color:#fff}
+
   .tb-right{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .pill-btn{
+    display:inline-flex;align-items:center;gap:7px;border:0;background:#fff;
+    color:var(--ink-2);font-family:var(--font-ui);font-size:12.5px;font-weight:600;
+    padding:9px 14px;border-radius:var(--r-pill);cursor:pointer;box-shadow:var(--shadow);
+    text-decoration:none;transition:.15s;white-space:nowrap;
+  }
+  .pill-btn:hover{background:#f8faf8;color:var(--ink)}
+  .pill-btn.active{background:var(--dark);color:#fff}
+  .icon-btn{
+    width:38px;height:38px;border-radius:50%;border:0;background:#fff;
+    color:var(--ink-2);display:grid;place-items:center;cursor:pointer;
+    box-shadow:var(--shadow);transition:.15s;text-decoration:none;
+  }
+  .icon-btn:hover{background:#f8faf8;color:var(--ink)}
+  .icon-btn svg{width:17px;height:17px}
 
-  .status-dot{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--mut);white-space:nowrap}
-  .status-dot i{width:7px;height:7px;border-radius:50%;background:#94a3b8;display:inline-block}
-  .status-dot.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
-  .status-dot.ok i{background:#22c55e}
-  .status-dot.warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn)}
-  .status-dot.warn i{background:#f59e0b}
+  .status-dot{
+    display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;
+    padding:8px 13px;border-radius:var(--r-pill);background:#fff;color:var(--mut);
+    box-shadow:var(--shadow);white-space:nowrap;
+  }
+  .status-dot i{width:7px;height:7px;border-radius:50%;background:#9aa3a0;display:inline-block}
+  .status-dot.ok{background:var(--emerald-soft);color:var(--emerald)}
+  .status-dot.ok i{background:#16a34a}
+  .status-dot.warn{background:var(--warn-soft);color:var(--warn)}
+  .status-dot.warn i{background:#d97706}
+  @media(max-width:980px){
+    .pill-nav{order:3;width:100%;justify-content:flex-start}
+    .status-dot .st-label{display:none}
+  }
 
-  .content{padding:22px 24px 48px;max-width:1380px;width:100%;margin:0 auto}
+  /* Page Greeting */
+  .page-head{margin:10px 0 18px;display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .page-head h1{font-size:26px;font-weight:700;color:var(--ink)}
+  .page-head .sub{font-size:13px;color:var(--mut);margin-top:2px}
 
   /* ---------- COMMON UI ---------- */
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
+  .card{background:var(--paper);border-radius:var(--r-card);padding:22px;box-shadow:var(--shadow);margin-bottom:16px}
   .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
-  .card h2{font-size:15.5px;font-weight:700;color:var(--ink)}
+  .card h2{font-size:16.5px;font-weight:700;color:var(--ink)}
   .mut{color:var(--mut);font-size:12.5px}
   .hint{font-size:12px;color:var(--mut);margin-top:5px}
 
-  .banner{background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn);border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:13px;display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .banner{
+    background:var(--warn-soft);color:var(--warn);border-radius:18px;
+    padding:13px 18px;margin-bottom:16px;font-size:13px;display:none;
+    align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    box-shadow:inset 0 0 0 1px var(--warn-line);
+  }
   .banner.show{display:flex}
 
   input,select,button,textarea{font-family:var(--font-ui);font-size:13.5px}
-  input,select,textarea{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
-  input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,122,160,.14)}
-  input::placeholder{color:#94a3b8}
+  input,select,textarea{
+    background:#f6f8f6;border:1px solid transparent;border-radius:var(--r-in);
+    padding:10px 14px;color:var(--ink);outline:none;transition:.15s;
+  }
+  input:focus,select:focus,textarea:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(35,122,158,.12)}
+  input::placeholder{color:#919c99}
 
-  .btn{cursor:pointer;border:1px solid transparent;border-radius:10px;padding:9px 14px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;transition:.15s;white-space:nowrap}
-  .btn:disabled{opacity:.5;cursor:not-allowed}
-  .btn-primary{background:linear-gradient(135deg,var(--brand),var(--brand-d));color:#fff}
-  .btn-primary:hover:not(:disabled){filter:brightness(1.06)}
-  .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink-2)}
-  .btn-ghost:hover:not(:disabled){border-color:#cbd5e1;background:#f8fafc;color:var(--ink)}
-  .btn-sm{padding:6px 11px;font-size:12px;border-radius:8px}
-  .btn-ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok-line)}
-  .btn-ok:hover:not(:disabled){background:#dcfce7}
-  .btn-warn{background:var(--brand-soft);color:var(--brand-d);border-color:#bfdbfe}
-  .btn-warn:hover:not(:disabled){background:#dbeafe}
-  .btn-err{background:var(--err-soft);color:var(--err);border-color:var(--err-line)}
-  .btn-err:hover:not(:disabled){background:#fee2e2}
+  .btn{cursor:pointer;border:1px solid transparent;border-radius:var(--r-pill);padding:9px 16px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;transition:.15s;white-space:nowrap}
+  .btn:disabled{opacity:.48;cursor:not-allowed}
+  .btn-primary{background:var(--dark);color:#fff}
+  .btn-primary:hover:not(:disabled){background:#27302e}
+  .btn-ghost{background:#f3f6f4;color:var(--ink-2)}
+  .btn-ghost:hover:not(:disabled){background:#e7ece9;color:var(--ink)}
+  .btn-sm{padding:7px 13px;font-size:12px}
+  .btn-ok{background:var(--emerald-soft);color:var(--emerald)}
+  .btn-ok:hover:not(:disabled){background:#d0f0df}
+  .btn-warn{background:var(--brand-soft);color:var(--brand-d)}
+  .btn-warn:hover:not(:disabled){background:#d6ebf5}
+  .btn-err{background:var(--err-soft);color:var(--err)}
+  .btn-err:hover:not(:disabled){background:#fad9d9}
 
-  /* ---------- DASHBOARD ---------- */
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  /* ---------- DASHBOARD KPI (ADMINIX STYLE) ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
   @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:520px){.stats{grid-template-columns:1fr}}
-  .stat{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
-  .stat .lbl{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
-  .stat .val{font-family:var(--font-head);font-size:25px;font-weight:700;letter-spacing:-.025em;margin-top:8px;font-variant-numeric:tabular-nums lining-nums;color:var(--ink)}
-  .stat .sub{color:var(--mut);font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums}
-  .stat.paid .val{color:var(--ok)}
-  .stat.acc .val{color:var(--brand-d)}
-  .stat.unpaid .val{color:#2563eb}
-
-  .dashgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-bottom:18px}
-  @media(max-width:1020px){.dashgrid{grid-template-columns:1fr}}
-  .hrow{
-    display:grid;grid-template-columns:186px 1fr 78px 14px;gap:10px;align-items:center;
-    margin:4px -8px;padding:7px 8px;border-radius:9px;font-size:12.5px;
-    border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s;
-    background:transparent;width:calc(100% + 16px);text-align:left;font-family:var(--font-ui);
+  .stat{background:var(--paper);border-radius:var(--r-card);padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+  .stat-top{display:flex;align-items:center;gap:10px}
+  .stat-ic{width:36px;height:36px;border-radius:12px;background:#f2f5f3;color:var(--ink);display:grid;place-items:center;flex:0 0 auto}
+  .stat-ic svg{width:18px;height:18px}
+  .stat.paid .stat-ic{background:var(--emerald-soft);color:var(--emerald)}
+  .stat.acc .stat-ic{background:var(--brand-soft);color:var(--brand-d)}
+  .stat.unpaid .stat-ic{background:var(--err-soft);color:var(--err)}
+  .stat .lbl{color:var(--ink-2);font-size:13px;font-weight:600}
+  .stat .val{font-family:var(--font-head);font-size:26px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums;color:var(--ink)}
+  .stat .sub-chip{
+    display:inline-flex;align-items:center;width:fit-content;font-size:11.5px;font-weight:600;
+    padding:3px 10px;border-radius:var(--r-pill);background:#f2f5f3;color:var(--mut);font-variant-numeric:tabular-nums;
   }
-  .hrow:hover{background:var(--brand-soft);border-color:#c6deeb}
-  .hrow.active{background:var(--brand-soft);border-color:var(--brand)}
-  @media(max-width:520px){.hrow{grid-template-columns:130px 1fr 64px 12px}}
-  .hbar{height:10px;background:#eaf2f6;border-radius:99px;overflow:hidden}
-  .hbar i{display:block;height:100%;background:linear-gradient(90deg,#5db2dc,#2a82a4,#2f8f83);border-radius:99px;min-width:2px;transition:width .45s}
+  .stat.paid .sub-chip{background:var(--emerald-soft);color:var(--emerald)}
+  .stat.acc .sub-chip{background:var(--brand-soft);color:var(--brand-d)}
+  .stat.unpaid .sub-chip{background:var(--err-soft);color:var(--err)}
+
+  .dashgrid{display:grid;grid-template-columns:1.08fr .92fr;gap:16px;margin-bottom:16px}
+  @media(max-width:1020px){.dashgrid{grid-template-columns:1fr}}
+
+  /* Capsule chart bars (clickable drill-down!) */
+  .hrow{
+    display:grid;grid-template-columns:182px 1fr 78px 16px;gap:12px;align-items:center;
+    margin:4px -10px;padding:9px 10px;border-radius:14px;font-size:12.5px;
+    border:0;cursor:pointer;transition:background .15s;background:transparent;
+    width:calc(100% + 20px);text-align:left;font-family:var(--font-ui);
+  }
+  .hrow:hover{background:#f3f6f4}
+  .hrow.active{background:var(--brand-soft)}
+  @media(max-width:520px){.hrow{grid-template-columns:126px 1fr 64px 14px}}
+  .hbar{height:14px;background:#f0f3f1;border-radius:var(--r-pill);overflow:hidden}
+  .hbar i{display:block;height:100%;background:linear-gradient(90deg,var(--emerald),#2eb377);border-radius:var(--r-pill);min-width:6px;transition:width .45s}
+  .hrow.active .hbar i{background:linear-gradient(90deg,var(--brand-d),#4da6cc)}
   .hrow .k{color:var(--ink-2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hrow.active .k{color:var(--brand-d);font-weight:700}
-  .hrow .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
-  .hrow .arr{color:#94aebc;font-size:15px;text-align:right;line-height:1}
-  .hrow:hover .arr,.hrow.active .arr{color:var(--brand-d)}
+  .hrow .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .hrow .arr{color:#9ca8a4;font-size:16px;text-align:right;line-height:1}
+  .hrow:hover .arr,.hrow.active .arr{color:var(--ink)}
+
   .prod-filter-bar{
     display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    padding:11px 14px;border-radius:10px;margin-bottom:12px;
-    background:var(--brand-soft);border:1px solid #b9dceb;color:var(--ink);font-size:12.5px;
-    font-variant-numeric:tabular-nums;
+    padding:11px 16px;border-radius:14px;margin-bottom:12px;
+    background:var(--brand-soft);color:var(--ink);font-size:12.5px;font-variant-numeric:tabular-nums;
   }
   .prod-filter-bar.show{display:flex}
   .prod-filter-bar b{color:var(--brand-d)}
-  #map{height:320px;border-radius:12px;border:1px solid var(--line);background:#eef4fa}
-  .maphint{font-size:11.5px;color:var(--mut);margin-top:8px}
 
-  /* ---------- TABLE & FILTERS ---------- */
+  #map{height:316px;border-radius:16px;background:#eef4f6;overflow:hidden}
+  .maphint{font-size:11.5px;color:var(--mut);margin-top:10px}
+
+  /* ---------- TABLE & FILTERS (CLEAN ADMINIX TABLE) ---------- */
   .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .bar input{border-radius:var(--r-pill);padding:9px 16px}
+  .bar select{border-radius:var(--r-pill);padding:9px 14px}
   .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-  .tab{cursor:pointer;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--mut);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transition:.15s}
-  .tab:hover{border-color:#cbd5e1;color:var(--ink)}
-  .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tab{cursor:pointer;padding:6px 13px;border-radius:var(--r-pill);border:0;background:#f2f5f3;color:var(--mut);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transition:.15s}
+  .tab:hover{background:#e6ece8;color:var(--ink)}
+  .tab.on{background:var(--dark);color:#fff}
 
-  .tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px}
-  table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
-  th{text-align:left;color:var(--mut);font-weight:600;padding:11px 12px;border-bottom:1px solid var(--line);background:#f8fafc;white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
-  td{padding:11px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
-  tr:last-child td{border-bottom:0}
-  tbody tr:hover td{background:#f4fafe}
-  .no{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--brand-d);font-variant-numeric:tabular-nums}
-  .money{font-weight:600;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap;color:var(--ink)}
-  .pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);white-space:nowrap;font-weight:600}
-  .p-wait{color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff}
-  .p-paid{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
-  .p-pack{color:#0369a1;border-color:#bae6fd;background:#f0f9ff}
-  .p-ship{color:#4338ca;border-color:#c7d2fe;background:#eef2ff}
-  .p-done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
-  .p-cancel{color:var(--err);border-color:var(--err-line);background:var(--err-soft)}
-  .ch-tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:6px;background:#f1f5f9;color:var(--ink-2);font-weight:600;margin-top:4px;border:1px solid var(--line)}
+  .tbl-wrap{overflow:auto}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+  th{
+    text-align:left;color:var(--mut);font-weight:600;padding:11px 12px;
+    background:#f4f6f4;white-space:nowrap;font-size:11.5px;letter-spacing:.02em;
+  }
+  th:first-child{border-radius:12px 0 0 12px}
+  th:last-child{border-radius:0 12px 12px 0}
+  td{padding:13px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover td{background:#f8faf8}
+  .no{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .money{font-weight:700;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap;color:var(--ink)}
+
+  /* Dot status style like Adminix */
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;font-weight:600;padding:0;background:transparent;color:var(--ink-2)}
+  .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#9aa3a0;display:inline-block}
+  .p-wait{color:#1e5f87}.p-wait::before{background:#3898c8}
+  .p-paid{color:var(--emerald)}.p-paid::before{background:#12a15e}
+  .p-pack{color:#9f6a10}.p-pack::before{background:#e3a008}
+  .p-ship{color:#3c5aa6}.p-ship::before{background:#4f72c7}
+  .p-done{color:var(--emerald)}.p-done::before{background:#0e8c54}
+  .p-cancel{color:var(--err)}.p-cancel::before{background:#dc2626}
+  .pill-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--r-pill);font-size:11px;font-weight:600}
+  .pill-badge.ok{background:var(--emerald-soft);color:var(--emerald)}
+  .pill-badge.off{background:var(--err-soft);color:var(--err)}
+  .ch-tag{display:inline-block;font-size:10.5px;padding:1px 8px;border-radius:var(--r-pill);background:#f1f4f2;color:var(--mut);font-weight:600;margin-top:4px}
 
   /* ---------- PAGINATION ---------- */
   .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}
@@ -203,105 +256,87 @@
   .pager-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .pager-pages{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
   .pg-btn{
-    min-width:32px;height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
-    background:#fff;color:var(--ink-2);font-size:12.5px;font-weight:600;
+    min-width:32px;height:32px;padding:0 9px;border-radius:var(--r-pill);border:0;
+    background:#f2f5f3;color:var(--ink-2);font-size:12.5px;font-weight:600;
     font-variant-numeric:tabular-nums;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.15s;
   }
-  .pg-btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand-d);background:var(--brand-soft)}
-  .pg-btn.on{background:var(--brand-d);color:#fff;border-color:var(--brand-d)}
-  .pg-btn:disabled{opacity:.4;cursor:not-allowed}
+  .pg-btn:hover:not(:disabled){background:#e4eae6;color:var(--ink)}
+  .pg-btn.on{background:var(--dark);color:#fff}
+  .pg-btn:disabled{opacity:.38;cursor:not-allowed}
   .pg-dots{padding:0 4px;color:var(--mut);font-size:12px}
 
-  /* ---------- EMBED SHEET ---------- */
-  .sheet-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-  .sheet-frame-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;height:calc(100vh - 230px);min-height:560px;position:relative}
-  .sheet-frame-wrap iframe{width:100%;height:100%;border:0;display:block}
-  .sheet-empty{height:100%;display:grid;place-items:center;text-align:center;padding:30px;color:var(--mut)}
-
-  /* ---------- PRODUK, STOK & FOTO (CARD GRID ELEGAN) ---------- */
+  /* ---------- PRODUK, STOK & FOTO (ROUNDED CARDS) ---------- */
   .prd-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
   .foto-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:16px}
   .prd-card{
-    background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;
-    display:flex;flex-direction:column;box-shadow:0 2px 10px rgba(27,79,99,.04);
-    transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+    background:#fff;border-radius:20px;overflow:hidden;border:1px solid var(--line-soft);
+    display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(20,25,24,.03);
+    transition:transform .18s ease,box-shadow .18s ease;
   }
-  .prd-card:hover{transform:translateY(-2px);border-color:#93c5dc;box-shadow:0 12px 28px rgba(27,79,99,.09)}
+  .prd-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(20,25,24,.07)}
   .prd-media{
-    position:relative;height:176px;background:linear-gradient(135deg,#e4f2f8 0%,#f2f8fb 55%,#e9f5f3 100%);
-    display:grid;place-items:center;overflow:hidden;border-bottom:1px solid var(--line-soft);
+    position:relative;height:180px;background:#eef3f1;
+    display:grid;place-items:center;overflow:hidden;
   }
   .prd-media img{width:100%;height:100%;object-fit:cover;display:block}
-  .prd-media .prd-initial{font-family:var(--font-head);font-size:44px;font-weight:700;color:var(--brand-d);opacity:.42}
-  .prd-badges{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none}
-  .prd-badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
-  .prd-badge.type-kain{background:rgba(255,255,255,.94);color:var(--brand-d)}
-  .prd-badge.type-baju{background:rgba(214,174,90,.95);color:#fff;border-color:rgba(255,255,255,.4)}
-  .prd-badge.st-ok{background:rgba(238,251,245,.95);color:#167953;border-color:#b8e5cf}
-  .prd-badge.st-low{background:rgba(254,243,243,.95);color:#b91c1c;border-color:#f8caca}
-  .prd-badge.st-unlim{background:rgba(234,244,249,.95);color:var(--brand-d);border-color:#b7d9e8}
-  .prd-body{padding:14px 16px 12px;flex:1;display:flex;flex-direction:column;gap:4px}
-  .prd-kode{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--mut);letter-spacing:.03em;text-transform:uppercase}
-  .prd-nama{font-family:var(--font-head);font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.3;min-height:38px}
-  .prd-harga{font-family:var(--font-head);font-size:18px;font-weight:800;color:var(--brand-d);font-variant-numeric:tabular-nums;margin-top:2px}
+  .prd-media .prd-initial{font-family:var(--font-head);font-size:44px;font-weight:700;color:#8fa39d}
+  .prd-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none}
+  .prd-badge{font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:var(--r-pill);backdrop-filter:blur(8px);font-variant-numeric:tabular-nums}
+  .prd-badge.type-kain{background:rgba(255,255,255,.92);color:var(--ink)}
+  .prd-badge.type-baju{background:rgba(20,25,24,.88);color:#fff}
+  .prd-badge.st-ok{background:rgba(228,246,237,.95);color:var(--emerald)}
+  .prd-badge.st-low{background:rgba(253,238,238,.95);color:var(--err)}
+  .prd-badge.st-unlim{background:rgba(234,244,249,.95);color:var(--brand-d)}
+  .prd-body{padding:16px 18px 12px;flex:1;display:flex;flex-direction:column;gap:4px}
+  .prd-kode{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--mut);text-transform:uppercase}
+  .prd-nama{font-family:var(--font-head);font-size:15px;font-weight:700;color:var(--ink);line-height:1.3;min-height:38px}
+  .prd-harga{font-family:var(--font-head);font-size:19px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:2px}
   .prd-harga small{font-family:var(--font-ui);font-size:11px;font-weight:500;color:var(--mut)}
-  .prd-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;padding:9px 8px;background:#f4f9fc;border:1px solid var(--line-soft);border-radius:10px;text-align:center}
+  .prd-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;padding:10px 8px;background:#f4f6f4;border-radius:14px;text-align:center}
   .prd-metrics .m-lbl{font-size:10px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-  .prd-metrics .m-val{font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:1px}
-  .prd-foot{padding:10px 14px 14px;display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line-soft);background:#fafdfe}
+  .prd-metrics .m-val{font-size:13.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:1px}
+  .prd-foot{padding:10px 14px 16px;display:flex;gap:6px;flex-wrap:wrap}
   .prd-foot .btn-up{flex:1}
   .prd-foot input[type=file]{display:none}
 
   /* ---------- BANNER & SLIDER EDITOR ---------- */
-  .sl-item{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fafdfe;margin-bottom:12px}
+  .sl-item{border-radius:18px;padding:18px;background:#f6f8f6;margin-bottom:12px}
   .sl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-  .sl-title-tag{font-family:var(--font-head);font-size:13.5px;font-weight:700;color:var(--brand-d);display:flex;align-items:center;gap:8px}
+  .sl-title-tag{font-family:var(--font-head);font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
   .sl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media(max-width:640px){.sl-grid{grid-template-columns:1fr}}
-  .sl-preview{
-    border-radius:16px;padding:20px;border:1px solid var(--line);
-    background:linear-gradient(135deg,#e4f2fa 0%,#f4fafc 55%,#e8f5f2 100%);
-    color:var(--ink);margin-top:14px;
-  }
-  .sl-preview .sp-badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-d);background:#fff;border:1px solid #b9dceb;padding:3px 10px;border-radius:999px;margin-bottom:8px}
-  .sl-preview b{font-family:var(--font-head);font-size:18px;display:block;color:var(--ink)}
-  .sl-preview p{font-size:12.5px;color:var(--mut);margin:4px 0 10px}
+
+  /* ---------- EMBED SHEET ---------- */
+  .sheet-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .sheet-frame-wrap{border-radius:18px;overflow:hidden;background:#f4f6f4;height:calc(100vh - 250px);min-height:560px;position:relative}
+  .sheet-frame-wrap iframe{width:100%;height:100%;border:0;display:block}
+  .sheet-empty{height:100%;display:grid;place-items:center;text-align:center;padding:30px;color:var(--mut)}
 
   /* ---------- SETTINGS FORM ---------- */
-  .set-grid{max-width:740px}
+  .set-grid{max-width:760px}
   .field-lbl{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin:14px 0 6px}
   .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-  .codebox{background:#0f172a;color:#93c5fd;border-radius:10px;padding:10px 12px;font-family:var(--font-mono);font-size:12px;word-break:break-all;margin-top:8px}
-  .divider{border:0;border-top:1px solid var(--line);margin:22px 0}
+  .codebox{background:var(--dark);color:#9fe3c2;border-radius:14px;padding:12px 14px;font-family:var(--font-mono);font-size:12px;word-break:break-all;margin-top:8px}
+  .divider{border:0;border-top:1px solid var(--line-soft);margin:22px 0}
 
   /* ---------- MODAL & LIGHTBOX ---------- */
-  .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;place-items:center;padding:16px;z-index:60}
+  .modal{position:fixed;inset:0;background:rgba(20,25,24,.45);backdrop-filter:blur(4px);display:none;place-items:center;padding:16px;z-index:60}
   .modal.on{display:grid}
-  .modal .box{background:#fff;border:1px solid var(--line);border-radius:18px;max-width:600px;width:100%;padding:22px;max-height:92vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.22)}
+  .modal .box{background:#fff;border-radius:24px;max-width:600px;width:100%;padding:24px;max-height:92vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.18)}
   .kv{display:grid;grid-template-columns:125px 1fr;gap:8px 12px;font-size:13px;margin:14px 0;font-variant-numeric:tabular-nums}
   .kv b{color:var(--mut);font-weight:600}
-  .bukti-box{margin:12px 0;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid var(--line);text-align:center}
-  .bukti-box img{max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
-  .lightbox{position:fixed;inset:0;background:rgba(8,14,26,.92);display:none;place-items:center;padding:20px;z-index:120;cursor:zoom-out}
+  .bukti-box{margin:12px 0;padding:14px;border-radius:16px;background:#f4f6f4;text-align:center}
+  .bukti-box img{max-width:100%;max-height:260px;border-radius:12px;cursor:zoom-in;background:#fff}
+  .lightbox{position:fixed;inset:0;background:rgba(12,16,15,.92);display:none;place-items:center;padding:20px;z-index:120;cursor:zoom-out}
   .lightbox.on{display:grid}
-  .lightbox img{max-width:96vw;max-height:90vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#fff}
+  .lightbox img{max-width:96vw;max-height:90vh;border-radius:14px;background:#fff}
 
-  .empty{padding:32px;text-align:center;color:var(--mut);font-size:13px}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#0f172a;color:#fff;padding:11px 16px;border-radius:11px;font-size:13px;font-weight:500;transition:.25s;z-index:130;max-width:92vw;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .empty{padding:34px;text-align:center;color:var(--mut);font-size:13px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:var(--dark);color:#fff;padding:11px 18px;border-radius:var(--r-pill);font-size:13px;font-weight:500;transition:.25s;z-index:130;max-width:92vw;box-shadow:0 12px 30px rgba(0,0,0,.2)}
   .toast.show{transform:translateX(-50%) translateY(0)}
-  .toast.bad{background:var(--err)} .toast.good{background:var(--ok)}
+  .toast.bad{background:var(--err)} .toast.good{background:var(--emerald)}
   .spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:middle}
   @keyframes sp{to{transform:rotate(360deg)}}
-
-  /* ---------- RESPONSIVE SIDEBAR ---------- */
-  @media(max-width:920px){
-    .sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%)}
-    .sidebar.open{transform:translateX(0)}
-    .tb-menu{display:inline-flex}
-    .topbar{padding:0 14px}
-    .content{padding:16px 14px 44px}
-    .status-dot .st-label{display:none}
-  }
 </style>
 </head>
 <body>
@@ -310,298 +345,295 @@
 <div id="lockView" class="lock-screen">
   <div class="lock-card">
     <img src="assets/logo.png" alt="Logo DWP BMKG">
-    <h1>Admin Official Batik BMKG</h1>
+    <h1>Official Batik BMKG</h1>
     <p class="mut">Masukkan token admin untuk masuk ke panel pengelolaan.</p>
     <input id="tokenInput" type="password" placeholder="Token admin">
-    <button class="btn btn-primary" id="btnUnlock" style="width:100%">Masuk ke Admin</button>
+    <button class="btn btn-primary" id="btnUnlock" style="width:100%;padding:12px">Masuk ke Admin</button>
     <p class="hint" id="lockErr" style="color:var(--err);margin-top:10px"></p>
   </div>
 </div>
 
 <!-- ========== APP SHELL ========== -->
 <div id="appView" class="shell">
-  <div class="sb-backdrop" id="sbBackdrop"></div>
-
-  <!-- SIDEBAR -->
-  <aside class="sidebar" id="sidebar">
-    <div class="sb-brand">
-      <img src="assets/logo.png" alt="Logo DWP BMKG">
-      <div>
-        <div class="b-title">Batik BMKG</div>
-        <div class="b-sub">Panel Admin DWP</div>
-      </div>
-    </div>
-
-    <nav class="sb-nav">
-      <div class="sb-group">Menu Utama</div>
-      <button class="nav-item active" id="tabDash" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        <span>Dashboard &amp; Pesanan</span>
-        <span class="nav-badge" id="navCountOrders">0</span>
-      </button>
-
-      <button class="nav-item" id="tabFoto" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        <span>Produk, Stok &amp; Foto</span>
-      </button>
-
-      <button class="nav-item" id="tabBanner" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/><path d="m7 12 3-3 3 3 4-4"/></svg>
-        <span>Banner &amp; Produk Hits</span>
-      </button>
-
-      <button class="nav-item" id="tabSheet" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
-        <span>Data Google Sheet</span>
-      </button>
-
-      <div class="sb-group">Sistem</div>
-      <button class="nav-item" id="tabSet" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-        <span>Pengaturan &amp; Koneksi</span>
-      </button>
-    </nav>
-
-    <div class="sb-foot">
-      <a class="nav-item" href="index.html">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        <span>Halaman Pemesan</span>
-      </a>
-      <button class="nav-item" id="btnLogout" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        <span>Keluar Admin</span>
-      </button>
-    </div>
-  </aside>
-
-  <!-- MAIN -->
-  <div class="main">
+  <div class="wrap">
+    <!-- TOP PILL NAVIGATION -->
     <header class="topbar">
-      <div class="tb-left">
-        <button class="tb-menu" id="btnMenu" type="button" aria-label="Menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-        <div style="min-width:0">
-          <div class="tb-title" id="pageTitle">Dashboard &amp; Pesanan</div>
-          <div class="tb-sub" id="pageSub">Ringkasan penjualan, peta pembeli &amp; daftar transaksi</div>
+      <div class="tb-brand">
+        <img src="assets/logo.png" alt="Logo DWP BMKG">
+        <div>
+          <div class="b-title">Batik BMKG</div>
+          <div class="b-sub">Admin DWP BMKG</div>
         </div>
       </div>
+
+      <nav class="pill-nav" aria-label="Menu Admin">
+        <button class="nav-item active" id="tabDash" type="button">
+          <span>Dashboard</span>
+          <span class="nav-badge" id="navCountOrders">0</span>
+        </button>
+        <button class="nav-item" id="tabFoto" type="button"><span>Produk &amp; Foto</span></button>
+        <button class="nav-item" id="tabBanner" type="button"><span>Banner</span></button>
+        <button class="nav-item" id="tabSheet" type="button"><span>Google Sheet</span></button>
+      </nav>
+
       <div class="tb-right">
         <span class="status-dot warn" id="connPill"><i></i><span class="st-label">Belum terhubung</span></span>
-        <button class="btn btn-ghost btn-sm" id="btnRefresh" type="button">↻ Muat ulang</button>
+        <button class="pill-btn" id="tabSet" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span>Pengaturan</span>
+        </button>
+        <button class="icon-btn" id="btnRefresh" type="button" title="Muat ulang data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <a class="icon-btn" href="index.html" title="Lihat halaman pemesan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <button class="icon-btn" id="btnLogout" type="button" title="Keluar admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
       </div>
     </header>
 
-    <div class="content">
-      <div class="banner" id="cfgBanner">
-        <span id="cfgBannerText">Google Sheet belum dihubungkan. Tempel URL Web App Apps Script (/exec) di menu <b>Pengaturan &amp; Koneksi</b>.</span>
-        <button class="btn btn-primary btn-sm" id="btnBannerSet" type="button">Buka Pengaturan</button>
+    <!-- PAGE GREETING -->
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">Dashboard &amp; Pesanan</h1>
+        <div class="sub" id="pageSub">Ringkasan penjualan, peta pembeli &amp; daftar transaksi</div>
+      </div>
+    </div>
+
+    <div class="banner" id="cfgBanner">
+      <span id="cfgBannerText">Google Sheet belum dihubungkan. Tempel URL Web App Apps Script (/exec) di menu <b>Pengaturan</b>.</span>
+      <button class="btn btn-primary btn-sm" id="btnBannerSet" type="button">Buka Pengaturan</button>
+    </div>
+
+    <!-- ========== VIEW 1: DASHBOARD & PESANAN ========== -->
+    <section id="viewDash">
+      <div class="stats">
+        <div class="stat acc">
+          <div class="stat-top">
+            <span class="stat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg></span>
+            <span class="lbl">Total Terjual</span>
+          </div>
+          <div class="val" id="stPcs">0</div>
+          <span class="sub-chip" id="stPcsSub">pcs terjual</span>
+        </div>
+
+        <div class="stat paid">
+          <div class="stat-top">
+            <span class="stat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+            <span class="lbl">Uang Masuk (Lunas)</span>
+          </div>
+          <div class="val" id="stPaid">Rp 0</div>
+          <span class="sub-chip" id="stPaidSub">pesanan lunas</span>
+        </div>
+
+        <div class="stat unpaid">
+          <div class="stat-top">
+            <span class="stat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span class="lbl">Belum Lunas</span>
+          </div>
+          <div class="val" id="stUnpaid">Rp 0</div>
+          <span class="sub-chip" id="stUnpaidSub">menunggu bayar</span>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">
+            <span class="stat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+            <span class="lbl">Total Penjualan</span>
+          </div>
+          <div class="val" id="stAll">Rp 0</div>
+          <span class="sub-chip" id="stAllSub">semua pesanan</span>
+        </div>
       </div>
 
-      <!-- ========== VIEW 1: DASHBOARD & PESANAN ========== -->
-      <section id="viewDash">
-        <div class="stats">
-          <div class="stat acc"><div class="lbl">Total Terjual</div><div class="val" id="stPcs">0</div><div class="sub" id="stPcsSub">pcs batik</div></div>
-          <div class="stat paid"><div class="lbl">Uang Masuk (Lunas)</div><div class="val" id="stPaid">Rp 0</div><div class="sub" id="stPaidSub">dari pesanan lunas</div></div>
-          <div class="stat unpaid"><div class="lbl">Belum Lunas</div><div class="val" id="stUnpaid">Rp 0</div><div class="sub" id="stUnpaidSub">menunggu pembayaran</div></div>
-          <div class="stat"><div class="lbl">Total Nilai Penjualan</div><div class="val" id="stAll">Rp 0</div><div class="sub" id="stAllSub">semua pesanan aktif</div></div>
-        </div>
-
-        <div class="dashgrid">
-          <div class="card" style="margin-bottom:0">
-            <div class="card-head">
-              <div>
-                <h2>Penjualan per Produk</h2>
-                <div class="hint" style="margin-top:2px">Klik baris produk untuk melihat daftar pembeli</div>
-              </div>
-            </div>
-            <div id="sizeChart"></div>
-          </div>
-          <div class="card" style="margin-bottom:0">
-            <div class="card-head"><h2>Peta Sebaran Pembeli</h2></div>
-            <div id="map"></div>
-            <div class="maphint" id="mapHint">Memuat peta…</div>
-          </div>
-        </div>
-
-        <div class="card" id="ordersCard" style="margin-top:18px">
+      <div class="dashgrid">
+        <div class="card" style="margin-bottom:0">
           <div class="card-head">
-            <h2>Daftar Pesanan</h2>
-            <span class="mut num" id="ordersMeta">0 transaksi</span>
+            <div>
+              <h2>Penjualan per Produk</h2>
+              <div class="hint" style="margin-top:2px">Klik baris produk untuk menampilkan daftar pembelinya</div>
+            </div>
           </div>
+          <div id="sizeChart"></div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-head"><h2>Peta Sebaran Pembeli</h2></div>
+          <div id="map"></div>
+          <div class="maphint" id="mapHint">Memuat peta…</div>
+        </div>
+      </div>
 
-          <div class="prod-filter-bar" id="prodFilterBar">
-            <span id="prodFilterText"></span>
-            <button class="btn btn-ghost btn-sm" id="btnClearProdFilter" type="button">✕ Tampilkan semua produk</button>
-          </div>
+      <div class="card" id="ordersCard" style="margin-top:16px">
+        <div class="card-head">
+          <h2>Daftar Pesanan</h2>
+          <span class="mut num" id="ordersMeta">0 transaksi</span>
+        </div>
 
-          <div class="bar">
-            <input id="q" placeholder="Cari nama, no. pesanan, resi, kota, bank…" style="flex:1;min-width:210px">
-            <select id="filterChannel">
-              <option value="">Semua channel</option>
-              <option>Web</option>
-              <option>Toko DWP</option>
-              <option>Event HUT DWP</option>
-              <option>WhatsApp</option>
-              <option>Lainnya</option>
+        <div class="prod-filter-bar" id="prodFilterBar">
+          <span id="prodFilterText"></span>
+          <button class="btn btn-ghost btn-sm" id="btnClearProdFilter" type="button">✕ Tampilkan semua</button>
+        </div>
+
+        <div class="bar">
+          <input id="q" placeholder="Cari nama, no. pesanan, resi, kota, bank…" style="flex:1;min-width:210px">
+          <select id="filterChannel">
+            <option value="">Semua channel</option>
+            <option>Web</option>
+            <option>Toko DWP</option>
+            <option>Event HUT DWP</option>
+            <option>WhatsApp</option>
+            <option>Lainnya</option>
+          </select>
+          <select id="filter">
+            <option value="">Semua status</option>
+            <option>Menunggu Pembayaran</option>
+            <option>Bukti Terkirim</option>
+            <option>Diproses (Packing)</option>
+            <option>Dikirim</option>
+            <option>Selesai</option>
+            <option>Batal</option>
+          </select>
+        </div>
+
+        <div class="tabs" id="tabs"></div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>No. Pesanan</th><th>Pembeli</th><th>Produk</th><th>Total</th>
+              <th>Bukti</th><th>Status</th><th>Pengiriman</th><th>Aksi</th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" style="display:none">Tidak ada pesanan yang cocok dengan filter.</div>
+
+        <div class="pager" id="pager">
+          <div class="pager-info" id="pagerInfo">Menampilkan 0–0 dari 0 pesanan</div>
+          <div class="pager-right">
+            <select id="perPage" aria-label="Jumlah baris per halaman" style="padding:6px 12px;font-size:12px;border-radius:999px">
+              <option value="10" selected>10 / halaman</option>
+              <option value="25">25 / halaman</option>
+              <option value="50">50 / halaman</option>
+              <option value="0">Tampilkan semua</option>
             </select>
-            <select id="filter">
-              <option value="">Semua status</option>
-              <option>Menunggu Pembayaran</option>
-              <option>Bukti Terkirim</option>
-              <option>Diproses (Packing)</option>
-              <option>Dikirim</option>
-              <option>Selesai</option>
-              <option>Batal</option>
-            </select>
-          </div>
-
-          <div class="tabs" id="tabs"></div>
-
-          <div class="tbl-wrap">
-            <table>
-              <thead><tr>
-                <th>No. Pesanan</th><th>Pembeli</th><th>Produk</th><th>Total</th>
-                <th>Bukti</th><th>Status</th><th>Pengiriman</th><th>Aksi</th>
-              </tr></thead>
-              <tbody id="tbody"></tbody>
-            </table>
-          </div>
-          <div class="empty" id="empty" style="display:none">Tidak ada pesanan yang cocok dengan filter.</div>
-
-          <!-- PAGINATION -->
-          <div class="pager" id="pager">
-            <div class="pager-info" id="pagerInfo">Menampilkan 0–0 dari 0 pesanan</div>
-            <div class="pager-right">
-              <select id="perPage" aria-label="Jumlah baris per halaman" style="padding:6px 10px;font-size:12.5px">
-                <option value="10" selected>10 / halaman</option>
-                <option value="25">25 / halaman</option>
-                <option value="50">50 / halaman</option>
-                <option value="0">Tampilkan semua</option>
-              </select>
-              <div class="pager-pages" id="pagerPages"></div>
-            </div>
+            <div class="pager-pages" id="pagerPages"></div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ========== VIEW 2: PRODUK, STOK & FOTO ========== -->
-      <section id="viewFoto" style="display:none">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Produk, Stok &amp; Foto</h2>
-              <p class="mut" style="margin:4px 0 0">Tersinkron langsung dari tab <b>ProdukStok</b>. Foto disimpan di dalam Google Sheet tanpa Google Drive.</p>
-            </div>
+    <!-- ========== VIEW 2: PRODUK, STOK & FOTO ========== -->
+    <section id="viewFoto" style="display:none">
+      <div class="card">
+        <div id="fotoList"></div>
+        <div class="hint" id="fotoMsg" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 2b: BANNER & PRODUK HITS ========== -->
+    <section id="viewBanner" style="display:none">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Slider Halaman Utama</h2>
+            <p class="mut" style="margin:3px 0 0">Foto &amp; harga otomatis mengikuti produk yang dipilih. Tersimpan di tab <b>Pengaturan</b> Google Sheet.</p>
           </div>
-          <div id="fotoList"></div>
-          <div class="hint" id="fotoMsg" style="margin-top:10px"></div>
+          <div class="row-actions" style="margin-top:0">
+            <button class="btn btn-ghost btn-sm" id="btnAddSlide" type="button">+ Tambah Slide</button>
+            <button class="btn btn-primary btn-sm" id="btnSaveSlides" type="button">Simpan Slider</button>
+          </div>
         </div>
-      </section>
+        <div id="slidesList"></div>
+        <div class="hint" id="slideMsg" style="margin-top:8px"></div>
+      </div>
+    </section>
 
-      <!-- ========== VIEW 2b: BANNER & PRODUK HITS (SLIDER) ========== -->
-      <section id="viewBanner" style="display:none">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Banner &amp; Produk Hits (Slider Halaman Utama)</h2>
-              <p class="mut" style="margin:4px 0 0">Atur informasi slider bergaya butik yang tampil di sisi kanan hero halaman pemesan. Foto &amp; harga otomatis mengikuti produk yang dipilih.</p>
-            </div>
-            <div class="row-actions" style="margin-top:0">
-              <button class="btn btn-ghost btn-sm" id="btnAddSlide" type="button">+ Tambah Slide</button>
-              <button class="btn btn-primary btn-sm" id="btnSaveSlides" type="button">Simpan Slider</button>
-            </div>
+    <!-- ========== VIEW 3: EMBED GOOGLE SHEET ========== -->
+    <section id="viewSheet" style="display:none">
+      <div class="card" style="padding:18px">
+        <div class="sheet-toolbar">
+          <div>
+            <h2>Tampilan Google Sheet</h2>
+            <div class="hint" style="margin-top:2px">Langsung di dalam panel admin tanpa pindah tab.</div>
           </div>
-          <div id="slidesList"></div>
-          <div class="hint" id="slideMsg" style="margin-top:8px"></div>
+          <div class="row-actions" style="margin-top:0">
+            <button class="btn btn-ghost btn-sm" id="btnSheetPreview" type="button">Mode Rapi</button>
+            <button class="btn btn-ghost btn-sm" id="btnSheetEdit" type="button">Mode Edit</button>
+            <button class="btn btn-ghost btn-sm" id="btnSheetReload" type="button">↻ Segarkan</button>
+            <a class="btn btn-ghost btn-sm" id="btnSheetExt" href="#" target="_blank" rel="noopener" style="display:none">Tab baru ↗</a>
+          </div>
         </div>
-      </section>
-
-      <!-- ========== VIEW 3: EMBED GOOGLE SHEET ========== -->
-      <section id="viewSheet" style="display:none">
-        <div class="card" style="padding:16px">
-          <div class="sheet-toolbar">
+        <div class="sheet-frame-wrap" id="sheetFrameWrap">
+          <div class="sheet-empty" id="sheetEmpty">
             <div>
-              <h2>Tampilan Google Sheet</h2>
-              <div class="hint" style="margin-top:2px">Menampilkan spreadsheet langsung di dalam panel admin tanpa pindah tab.</div>
-            </div>
-            <div class="row-actions" style="margin-top:0">
-              <button class="btn btn-ghost btn-sm" id="btnSheetPreview" type="button">Mode Rapi</button>
-              <button class="btn btn-ghost btn-sm" id="btnSheetEdit" type="button">Mode Edit</button>
-              <button class="btn btn-ghost btn-sm" id="btnSheetReload" type="button">↻ Segarkan</button>
-              <a class="btn btn-ghost btn-sm" id="btnSheetExt" href="#" target="_blank" rel="noopener" style="display:none">Tab baru ↗</a>
+              <p style="font-weight:600;color:var(--ink);margin:0 0 6px">Link Google Sheet belum diatur</p>
+              <p class="mut" style="margin:0 0 12px">Tempel link spreadsheet Anda di menu <b>Pengaturan</b>.</p>
+              <button class="btn btn-primary btn-sm" id="btnGoSetFromSheet" type="button">Atur Link Google Sheet</button>
             </div>
           </div>
-          <div class="sheet-frame-wrap" id="sheetFrameWrap">
-            <div class="sheet-empty" id="sheetEmpty">
-              <div>
-                <p style="font-weight:600;color:var(--ink);margin:0 0 6px">Link Google Sheet belum diatur</p>
-                <p class="mut" style="margin:0 0 12px">Tempel link spreadsheet Anda di menu <b>Pengaturan &amp; Koneksi</b> (atau hubungkan URL Web App `/exec` agar terisi otomatis).</p>
-                <button class="btn btn-primary btn-sm" id="btnGoSetFromSheet" type="button">Atur Link Google Sheet</button>
-              </div>
-            </div>
-            <iframe id="sheetFrame" title="Google Sheet Official Batik BMKG" style="display:none" loading="lazy"></iframe>
-          </div>
-          <div class="hint" style="margin-top:8px">Tips: Jika tabel tampak meminta login/tidak muncul, pastikan browser ini login ke akun pemilik Sheet <i>atau</i> ubah berbagi Google Sheet menjadi <b>Siapa saja yang memiliki link (Pelihat)</b>.</div>
+          <iframe id="sheetFrame" title="Google Sheet Official Batik BMKG" style="display:none" loading="lazy"></iframe>
         </div>
-      </section>
+        <div class="hint" style="margin-top:10px">Tips: Jika tabel meminta login, pastikan browser login ke akun pemilik Sheet atau atur berbagi menjadi <b>Siapa saja yang memiliki link (Pelihat)</b>.</div>
+      </div>
+    </section>
 
-      <!-- ========== VIEW 4: PENGATURAN & KONEKSI ========== -->
-      <section id="viewSettings" style="display:none">
-        <div class="card set-grid">
-          <h2>Koneksi Google Sheet &amp; Apps Script</h2>
-          <p class="mut" style="margin:4px 0 0">Untuk serah terima: tempel URL Web App hasil deploy <b>Code.gs</b> di bawah untuk langsung menghubungkan halaman Admin.</p>
+    <!-- ========== VIEW 4: PENGATURAN & KONEKSI ========== -->
+    <section id="viewSettings" style="display:none">
+      <div class="card set-grid">
+        <h2>Koneksi Google Sheet &amp; Apps Script</h2>
+        <p class="mut" style="margin:4px 0 0">Tempel URL Web App hasil deploy <b>Code.gs</b> (berakhiran <code>/exec</code>) di bawah untuk menghubungkan panel admin.</p>
 
-          <label class="field-lbl" for="setWebApp" style="color:var(--brand-d)">URL Web App Apps Script (diakhiri /exec)</label>
-          <input id="setWebApp" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%" class="mono">
-          <div class="row-actions">
-            <button class="btn btn-primary btn-sm" id="btnSaveUrl" type="button">Simpan &amp; Hubungkan</button>
-            <button class="btn btn-ghost btn-sm" id="btnResetUrl" type="button">Pakai URL config.js</button>
-            <button class="btn btn-ghost btn-sm" id="btnTestSet" type="button">Tes Koneksi</button>
-          </div>
-          <div class="hint" id="urlStatus"></div>
-          <div class="codebox" id="configSnippet" style="display:none"></div>
-          <div class="hint">Agar URL aktif otomatis untuk <b>semua pembeli</b> di Vercel, salin baris di atas ke file <code>config.js</code> lalu redeploy.</div>
-
-          <hr class="divider">
-
-          <h2>Pengaturan Toko &amp; Promo</h2>
-          <label class="field-lbl" for="setWa">Nomor WhatsApp Admin</label>
-          <input id="setWa" placeholder="6281234567890" style="width:100%" class="num">
-
-          <label class="field-lbl" for="setBank">Info Rekening / QRIS Pembayaran</label>
-          <input id="setBank" placeholder="Contoh: BCA 1234567890 a.n. DWP BMKG / Mandiri ..." style="width:100%">
-
-          <label class="field-lbl" for="setSheet">Link Google Sheet (ditampilkan di menu Data Google Sheet)</label>
-          <input id="setSheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" style="width:100%">
-          <div class="hint">Khusus tampil di panel Admin ini, <b>tidak</b> ditampilkan ke pembeli.</div>
-
-          <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-top:14px">
-            <div>
-              <label class="field-lbl" for="setBonusKode" style="margin-top:0">Kode Promo Bonus</label>
-              <input id="setBonusKode" placeholder="BATIK BMKG-3M" style="width:100%">
-            </div>
-            <div>
-              <label class="field-lbl" for="setBonusMin" style="margin-top:0">Minimal Qty</label>
-              <input id="setBonusMin" type="number" min="0" style="width:100%" class="num">
-            </div>
-            <div>
-              <label class="field-lbl" for="setBonusQty" style="margin-top:0">Bonus (pcs)</label>
-              <input id="setBonusQty" type="number" min="0" style="width:100%" class="num">
-            </div>
-          </div>
-
-          <label class="field-lbl" for="setCatatan">Catatan Toko</label>
-          <input id="setCatatan" placeholder="mis. Beli >= 10 pcs gratis bonus 1 pcs" style="width:100%">
-
-          <div class="row-actions" style="margin-top:18px">
-            <button class="btn btn-primary" id="btnSaveSet" type="button">Simpan ke Google Sheet</button>
-            <button class="btn btn-ghost" id="btnReloadSet" type="button">↻ Muat ulang</button>
-          </div>
-          <div class="hint" id="setMsg" style="margin-top:10px"></div>
+        <label class="field-lbl" for="setWebApp">URL Web App Apps Script (/exec)</label>
+        <input id="setWebApp" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%" class="mono">
+        <div class="row-actions">
+          <button class="btn btn-primary btn-sm" id="btnSaveUrl" type="button">Simpan &amp; Hubungkan</button>
+          <button class="btn btn-ghost btn-sm" id="btnResetUrl" type="button">Pakai URL config.js</button>
+          <button class="btn btn-ghost btn-sm" id="btnTestSet" type="button">Tes Koneksi</button>
         </div>
-      </section>
-    </div>
+        <div class="hint" id="urlStatus"></div>
+        <div class="codebox" id="configSnippet" style="display:none"></div>
+        <div class="hint">Agar aktif otomatis untuk <b>semua pembeli</b> di Vercel, salin baris di atas ke <code>config.js</code> lalu redeploy.</div>
+
+        <hr class="divider">
+
+        <h2>Pengaturan Toko &amp; Promo</h2>
+        <label class="field-lbl" for="setWa">Nomor WhatsApp Admin</label>
+        <input id="setWa" placeholder="6281234567890" style="width:100%" class="num">
+
+        <label class="field-lbl" for="setBank">Info Rekening / QRIS Pembayaran</label>
+        <input id="setBank" placeholder="Contoh: BCA 1234567890 a.n. DWP BMKG / Mandiri ..." style="width:100%">
+
+        <label class="field-lbl" for="setSheet">Link Google Sheet (ditampilkan di menu Google Sheet)</label>
+        <input id="setSheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" style="width:100%">
+        <div class="hint">Hanya tampil di panel Admin ini, tidak dibuka ke pembeli.</div>
+
+        <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-top:14px">
+          <div>
+            <label class="field-lbl" for="setBonusKode" style="margin-top:0">Kode Promo Bonus</label>
+            <input id="setBonusKode" placeholder="BATIK BMKG-3M" style="width:100%">
+          </div>
+          <div>
+            <label class="field-lbl" for="setBonusMin" style="margin-top:0">Minimal Qty</label>
+            <input id="setBonusMin" type="number" min="0" style="width:100%" class="num">
+          </div>
+          <div>
+            <label class="field-lbl" for="setBonusQty" style="margin-top:0">Bonus (pcs)</label>
+            <input id="setBonusQty" type="number" min="0" style="width:100%" class="num">
+          </div>
+        </div>
+
+        <label class="field-lbl" for="setCatatan">Catatan Toko</label>
+        <input id="setCatatan" placeholder="mis. Beli >= 10 pcs gratis bonus 1 pcs" style="width:100%">
+
+        <div class="row-actions" style="margin-top:18px">
+          <button class="btn btn-primary" id="btnSaveSet" type="button">Simpan ke Google Sheet</button>
+          <button class="btn btn-ghost" id="btnReloadSet" type="button">↻ Muat ulang</button>
+        </div>
+        <div class="hint" id="setMsg" style="margin-top:10px"></div>
+      </div>
+    </section>
   </div>
 </div>
 

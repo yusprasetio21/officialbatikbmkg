@@ -383,7 +383,7 @@
         found++;
         const m = L.circleMarker([geo.lat, geo.lon], {
           radius: 7 + Math.min(18, data.pcs * 0.45),
-          color: "#1a5f7d", weight: 2, fillColor: "#4da3d4", fillOpacity: 0.42
+          color: "#0e8c54", weight: 2, fillColor: "#2eb377", fillOpacity: 0.38
         });
         m.bindPopup(
           "<b>" + esc(kota) + "</b><br>" +
@@ -519,7 +519,7 @@
       const tr = document.createElement("tr");
       const bonusTxt = r.bonus ? " (+" + r.bonus + " bonus)" : "";
       const buktiBadge = r.ada_bukti
-        ? '<span class="pill p-paid">✓ Ada</span>'
+        ? '<span class="pill-badge ok">Ada</span>'
         : '<span class="mut">—</span>';
       tr.innerHTML =
         '<td><div class="no">' + esc(r.no) + '</div><div class="mut num" style="font-size:11.5px">' + esc(r.waktu) + '</div><span class="ch-tag">' + esc(r.channel || "Web") + '</span></td>' +
@@ -920,7 +920,7 @@
       const head = document.createElement("div");
       head.className = "sl-head";
       head.innerHTML = '<div class="sl-title-tag">Slide ' + (idx + 1) + ' ' +
-        (s.aktif !== false ? '<span class="pill p-paid">Aktif</span>' : '<span class="pill p-cancel">Nonaktif</span>') +
+        (s.aktif !== false ? '<span class="pill-badge ok">Aktif</span>' : '<span class="pill-badge off">Nonaktif</span>') +
         '</div>';
 
       const tools = document.createElement("div");
@@ -1062,19 +1062,14 @@
     }
   };
 
-  /* ---------- navigasi sidebar ---------- */
+  /* ---------- navigasi top pill ---------- */
   const VIEW_META = {
     dash:   { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
     foto:   { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
-    banner: { title: "Banner & Produk Hits", sub: "Atur slider utama bergaya butik di halaman pemesan" },
+    banner: { title: "Banner & Produk Hits", sub: "Atur slider utama di halaman pemesan" },
     sheet:  { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
     set:    { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
   };
-
-  function closeMobileDrawer() {
-    $("sidebar").classList.remove("open");
-    $("sbBackdrop").classList.remove("on");
-  }
 
   function showView(v) {
     activeView = v;
@@ -1093,16 +1088,9 @@
     const meta = VIEW_META[v] || VIEW_META.dash;
     $("pageTitle").textContent = meta.title;
     $("pageSub").textContent = meta.sub;
-    closeMobileDrawer();
 
     if (v === "dash" && map) setTimeout(() => map.invalidateSize(), 120);
   }
-
-  $("btnMenu").onclick = () => {
-    $("sidebar").classList.toggle("open");
-    $("sbBackdrop").classList.toggle("on");
-  };
-  $("sbBackdrop").onclick = closeMobileDrawer;
 
   $("tabDash").onclick = () => { showView("dash"); load(); };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };
