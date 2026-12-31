@@ -92,7 +92,13 @@
     try { out = JSON.parse(teks); } catch (e) {
       throw new Error("Respon bukan JSON valid (pastikan Code.gs sudah di-deploy ulang sebagai Web App). " + teks.slice(0, 100));
     }
-    if (!out.ok) throw new Error(out.error || "Gagal memproses permintaan.");
+    if (!out.ok) {
+      const msg = String(out.error || "Gagal memproses permintaan.");
+      if (msg.indexOf("Aksi tidak dikenal") !== -1) {
+        throw new Error(msg + " — Code.gs di Google Apps Script belum versi terbaru. Salin ulang isi Code.gs terbaru lalu Deploy → Manage deployments → Edit → New version → Deploy.");
+      }
+      throw new Error(msg);
+    }
     return out;
   }
 
