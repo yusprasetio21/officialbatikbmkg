@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin — Beli Batik BMKG</title>
+<title>Admin — Official Batik BMKG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -154,6 +154,7 @@
 <div class="wrap">
 
   <div id="lockView" class="card lock" style="display:none">
+    <img src="assets/logo.png" alt="Logo DWP BMKG" style="width:72px;height:72px;border-radius:50%;background:#fff;border:1px solid var(--line);padding:4px;object-fit:contain;margin:0 auto 10px;display:block">
     <div class="serif" style="font-size:20px;font-weight:600">🔒 Admin</div>
     <p class="mut">Masukkan token admin untuk melanjutkan.</p>
     <input id="tokenInput" type="password" placeholder="Token admin">
@@ -163,9 +164,12 @@
 
   <div id="appView" style="display:none">
     <div class="top">
-      <div>
-        <h1>Admin — Beli Batik BMKG</h1>
+      <div style="display:flex;align-items:center;gap:12px">
+        <img src="assets/logo.png" alt="Logo DWP BMKG" style="width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid var(--line);padding:3px;object-fit:contain;flex:0 0 auto">
+        <div>
+        <h1>Admin — Official Batik BMKG</h1>
         <div class="mut">Dashboard penjualan &amp; kelola pesanan: pembayaran → packing → kirim</div>
+        </div>
       </div>
       <div class="bar" style="margin:0">
         <button class="btn btn-ghost btn-sm" id="tabDash">📊 Dashboard</button>

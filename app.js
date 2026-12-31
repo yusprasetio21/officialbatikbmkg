@@ -29,8 +29,8 @@
     return (p && p.unit) || "pcs";
   }
 
-  $("judulApp").textContent = C.NAMA_APP || "Beli Batik BMKG";
-  document.title = C.NAMA_APP || "Beli Batik BMKG";
+  $("judulApp").textContent = C.NAMA_APP || "Official Batik BMKG";
+  document.title = C.NAMA_APP || "Official Batik BMKG";
 
   function renderHargaHero() {
     const el = $("hargaHero");
@@ -532,7 +532,7 @@
     const { items } = kumpulkanPesanan();
     const detail = items.map((i) => i.nama + " " + i.qty + " " + (i.unit || "pcs")).join(", ");
     const msg =
-      "*PESANAN BARU — " + (C.NAMA_APP || "Beli Batik BMKG") + "*\n" +
+      "*PESANAN BARU — " + (C.NAMA_APP || "Official Batik BMKG") + "*\n" +
       "No. Pesanan: " + noPesanan + "\n" +
       "Nama: " + $("nama").value.trim() + "\n" +
       "HP: " + $("hp").value.trim() + "\n" +

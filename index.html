@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beli Batik BMKG — DWP BMKG</title>
+<title>Official Batik BMKG — DWP BMKG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,8 +24,9 @@
   .nav{position:sticky;top:0;z-index:20;background:rgba(247,250,253,.93);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
   .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
   .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
-  .brand .mark{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#7fb6e6,var(--gold) 60%,var(--gold-d));display:grid;place-items:center;color:#fff;font-weight:800;font-family:"Playfair Display",serif;box-shadow:inset 0 0 0 3px #ffffff22}
-  .brand b{font-family:"Playfair Display",serif;font-size:19px;letter-spacing:.2px}
+  .brand .mark{overflow:hidden;background:#fff;padding:3px;box-sizing:border-box;box-shadow:0 0 0 1px var(--line);width:40px;height:40px;border-radius:50%}
+    .brand .mark img{width:100%;height:100%;object-fit:contain;display:block;border-radius:50%}
+.brand b{font-family:"Playfair Display",serif;font-size:19px;letter-spacing:.2px}
   .brand small{display:block;color:var(--mut);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
   .nav-links{display:flex;gap:22px;font-size:13px;font-weight:600;color:var(--mut);align-items:center}
   .nav-links a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
@@ -247,8 +248,8 @@
 <nav class="nav">
   <div class="wrap">
     <a class="brand" href="#">
-      <span class="mark">B</span>
-      <span><b id="judulApp">Beli Batik BMKG</b><small>DWP BMKG</small></span>
+      <span class="mark"><img src="assets/logo.png" alt="Logo DWP BMKG" class="mark-img"></span>
+      <span><b id="judulApp">Official Batik BMKG</b><small>DWP BMKG</small></span>
     </a>
     <div class="nav-links">
       <a href="#produk">Produk</a>
@@ -387,7 +388,7 @@
 
 <footer>
   <div class="wrap">
-    <span>© <span id="tahun"></span> Beli Batik BMKG · DWP BMKG</span>
+    <span>© <span id="tahun"></span> Official Batik BMKG · DWP BMKG</span>
     <span><a href="admin.html" class="mini-admin">Admin</a></span>
   </div>
 </footer>

@@ -1,4 +1,4 @@
-# Beli Batik BMKG
+# Official Batik BMKG
 
 Aplikasi pemesanan batik **HTML + vanilla JS** (tanpa framework, tanpa build tool).
 Data langsung masuk ke **Google Sheet** lewat Google Apps Script; bukti bayar masuk Google Drive.
@@ -7,7 +7,7 @@ Ada halaman **admin** untuk proses packing + input no. resi, dan **tracking** un
 ## Struktur folder
 
 ```
-admin/belibatikbmkg/
+officialbatikbmkg/
 ├── index.html      → halaman pemesan (+ form "Cek Status Pesanan")
 ├── admin.html      → halaman admin (kelola status, input resi)
 ├── config.js       → pengaturan (URL, token, daftar produk + harga + stok)

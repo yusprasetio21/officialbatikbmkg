@@ -77,5 +77,5 @@ window.CONFIG = {
   // Kosongkan "" untuk mematikan tombol notifikasi WA
   WA_ADMIN: "6281234567890",
 
-  NAMA_APP: "Beli Batik BMKG"
+  NAMA_APP: "Official Batik BMKG"
 };
