@@ -1062,7 +1062,7 @@
     }
   };
 
-  /* ---------- navigasi top pill ---------- */
+  /* ---------- navigasi sidebar ---------- */
   const VIEW_META = {
     dash:   { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
     foto:   { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
@@ -1070,6 +1070,11 @@
     sheet:  { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
     set:    { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
   };
+
+  function closeMobileDrawer() {
+    if ($("sidebar")) $("sidebar").classList.remove("open");
+    if ($("sbBackdrop")) $("sbBackdrop").classList.remove("on");
+  }
 
   function showView(v) {
     activeView = v;
@@ -1088,9 +1093,16 @@
     const meta = VIEW_META[v] || VIEW_META.dash;
     $("pageTitle").textContent = meta.title;
     $("pageSub").textContent = meta.sub;
+    closeMobileDrawer();
 
     if (v === "dash" && map) setTimeout(() => map.invalidateSize(), 120);
   }
+
+  if ($("btnMenu")) $("btnMenu").onclick = () => {
+    if ($("sidebar")) $("sidebar").classList.toggle("open");
+    if ($("sbBackdrop")) $("sbBackdrop").classList.toggle("on");
+  };
+  if ($("sbBackdrop")) $("sbBackdrop").onclick = closeMobileDrawer;
 
   $("tabDash").onclick = () => { showView("dash"); load(); };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };

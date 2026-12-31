@@ -219,67 +219,66 @@
   .kat-dots i{width:8px;height:8px;border-radius:50%;background:#d0d8d4;transition:.2s;cursor:pointer}
   .kat-dots i.on{background:var(--dark);width:22px;border-radius:99px}
 
-  /* ---------- CHECKOUT 2 KOLOM (STICKY SUMMARY) ---------- */
-  .checkout-grid{display:grid;grid-template-columns:1.22fr .78fr;gap:18px;align-items:start}
-  @media(max-width:920px){.checkout-grid{grid-template-columns:1fr}}
-  .checkout-left{display:flex;flex-direction:column;gap:16px}
-  .summary-card{position:sticky;top:88px}
-  @media(max-width:920px){.summary-card{position:static}}
+  /* ---------- CHECKOUT KOMPAK 1 LAYAR (TANPA SCROLL PANJANG) ---------- */
+  .checkout-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media(max-width:900px){.checkout-grid{grid-template-columns:1fr}}
+  .checkout-card{padding:20px 22px}
+  .form-sep{border:0;border-top:1px solid var(--line-soft);margin:16px 0}
 
-  .step-tag{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;color:var(--sky);margin-bottom:8px}
-  .step-tag span{width:24px;height:24px;border-radius:50%;background:var(--dark);color:#fff;display:grid;place-items:center;font-size:11.5px;font-weight:700}
-  h3{font-size:18px;margin:0 0 12px;font-weight:700;color:var(--ink)}
-  label{display:block;font-size:12.5px;color:var(--ink-2);font-weight:600;margin:12px 0 6px}
+  .step-tag{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--sky);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em}
+  .step-tag span{width:20px;height:20px;border-radius:50%;background:var(--dark);color:#fff;display:grid;place-items:center;font-size:10.5px;font-weight:700}
+  h3{font-size:16px;margin:0 0 10px;font-weight:700;color:var(--ink)}
+  label{display:block;font-size:12px;color:var(--ink-2);font-weight:600;margin:10px 0 4px}
   input,textarea,select{
-    width:100%;background:#f5f7f5;border:1px solid transparent;border-radius:var(--r-in);
-    padding:11px 14px;color:var(--ink);font-size:14px;font-family:var(--font-ui);outline:none;transition:.15s;
+    width:100%;background:#f5f7f5;border:1px solid transparent;border-radius:12px;
+    padding:9px 12px;color:var(--ink);font-size:13.5px;font-family:var(--font-ui);outline:none;transition:.15s;
   }
   input:focus,textarea:focus,select:focus{background:#fff;border-color:var(--sky);box-shadow:0 0 0 3px rgba(35,122,158,.12)}
   input::placeholder,textarea::placeholder{color:#919c99}
-  textarea{resize:vertical;min-height:86px}
+  textarea{resize:vertical;min-height:66px}
 
-  .produk-empty{border-radius:16px;padding:18px;text-align:center;color:var(--mut);font-size:13px;background:#f4f7f5;margin-bottom:10px}
-  .produk-row{display:grid;grid-template-columns:1fr 82px 74px 40px;gap:8px;align-items:center;background:#f5f7f5;border-radius:16px;padding:10px;margin-bottom:10px}
-  .produk-row select{background:#fff;min-width:0;font-size:13px}
-  .produk-row input[type=number]{background:#fff;text-align:center;font-size:14px;font-weight:700;padding:10px 6px;font-variant-numeric:tabular-nums}
-  .produk-row .size-wrap select{width:100%;text-align:center;font-weight:700}
+  .produk-empty{border-radius:12px;padding:13px;text-align:center;color:var(--mut);font-size:12.5px;background:#f4f7f5;margin-bottom:8px}
+  .produk-row{display:grid;grid-template-columns:1fr 74px 68px 36px;gap:6px;align-items:center;background:#f5f7f5;border-radius:13px;padding:8px;margin-bottom:8px}
+  .produk-row select{background:#fff;min-width:0;font-size:12.5px;padding:8px 10px}
+  .produk-row input[type=number]{background:#fff;text-align:center;font-size:13.5px;font-weight:700;padding:8px 4px;font-variant-numeric:tabular-nums}
+  .produk-row .size-wrap select{width:100%;text-align:center;font-weight:700;padding:8px 4px}
   .produk-row .size-wrap[style*="none"]{display:none}
-  .produk-row .sub{grid-column:1/-1;font-size:12px;color:var(--mut);font-weight:500;display:flex;justify-content:space-between;align-items:center;padding:4px 4px 0;font-variant-numeric:tabular-nums}
-  .produk-row .sub b{color:var(--ink);font-size:13.5px;font-family:var(--font-head);font-weight:700}
-  .produk-row .btn-del{height:38px;width:38px;padding:0;display:grid;place-items:center;border-radius:12px}
-  @media(max-width:520px){.produk-row{grid-template-columns:1fr 66px 60px 36px;gap:6px;padding:8px}}
+  .produk-row .sub{grid-column:1/-1;font-size:11.5px;color:var(--mut);font-weight:500;display:flex;justify-content:space-between;align-items:center;padding:3px 4px 0;font-variant-numeric:tabular-nums}
+  .produk-row .sub b{color:var(--ink);font-size:13px;font-family:var(--font-head);font-weight:700}
+  .produk-row .btn-del{height:34px;width:34px;padding:0;display:grid;place-items:center;border-radius:10px}
+  @media(max-width:520px){.produk-row{grid-template-columns:1fr 62px 58px 34px;gap:5px;padding:7px}}
 
-  .btn{cursor:pointer;border:1px solid transparent;border-radius:var(--r-pill);padding:11px 20px;font-weight:600;font-size:13.5px;font-family:var(--font-ui);transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn{cursor:pointer;border:1px solid transparent;border-radius:var(--r-pill);padding:10px 18px;font-weight:600;font-size:13px;font-family:var(--font-ui);transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .btn-primary,.btn-gold{background:var(--dark);color:#fff}
   .btn-primary:hover:not(:disabled),.btn-gold:hover:not(:disabled){background:#27302e}
   .btn-ghost{background:#f2f5f3;color:var(--ink-2)}
   .btn-ghost:hover:not(:disabled){background:#e5ebe7;color:var(--ink)}
-  .btn-del{background:#fff;border:0;color:var(--mut);cursor:pointer;font-size:15px}
+  .btn-del{background:#fff;border:0;color:var(--mut);cursor:pointer;font-size:14px}
   .btn-del:hover{color:var(--err);background:#fdeeee}
   .btn:disabled{opacity:.48;cursor:not-allowed}
-  .add{width:100%;margin-top:4px}
+  .add{width:100%;margin-top:2px;padding:8px 14px;font-size:12.5px}
 
-  /* Summary sidebar card */
-  .sum-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px;font-size:13px;font-variant-numeric:tabular-nums}
-  .sum-empty{color:var(--mut);font-size:12.5px;background:#f4f7f5;padding:12px 14px;border-radius:14px;text-align:center}
-  .sum-item{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#f6f8f6}
-  .sum-item .si-name{font-weight:600;color:var(--ink);line-height:1.3}
-  .sum-item .si-meta{font-size:11.5px;color:var(--mut);margin-top:2px}
+  /* Summary inside right column */
+  .sum-list{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px;font-size:12.5px;font-variant-numeric:tabular-nums;max-height:175px;overflow:auto}
+  .sum-empty{color:var(--mut);font-size:12px;background:#f4f7f5;padding:10px 12px;border-radius:12px;text-align:center}
+  .sum-item{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:10px;background:#f6f8f6}
+  .sum-item .si-name{font-weight:600;color:var(--ink);line-height:1.25}
+  .sum-item .si-meta{font-size:11px;color:var(--mut);margin-top:1px}
   .sum-item .si-val{font-weight:700;color:var(--ink);white-space:nowrap}
 
-  .total{display:flex;justify-content:space-between;align-items:center;background:#f4f7f5;border-radius:16px;padding:14px 16px;font-variant-numeric:tabular-nums}
-  .total .lbl{color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-  .total .val{font-family:var(--font-head);font-size:24px;font-weight:800;color:var(--ink)}
-  .total .val.sm{font-size:15.5px;font-weight:700;color:var(--ink)}
+  .total{display:flex;justify-content:space-between;align-items:center;background:#f4f7f5;border-radius:14px;padding:12px 15px;font-variant-numeric:tabular-nums}
+  .total .lbl{color:var(--mut);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .total .val{font-family:var(--font-head);font-size:22px;font-weight:800;color:var(--ink)}
+  .total .val.sm{font-size:15px;font-weight:700;color:var(--ink)}
 
-  .hint{font-size:12px;color:var(--mut);margin-top:7px;line-height:1.5}
-  .err{color:var(--err);font-size:12.5px;margin-top:8px;display:none;font-weight:600;background:#fdeeee;padding:9px 12px;border-radius:12px}
-  .ok{color:var(--emerald);font-size:12.5px;margin-top:8px;display:none;font-weight:600;background:var(--emerald-soft);padding:9px 12px;border-radius:12px}
-  .drop{border:1.5px dashed #bfd0c9;border-radius:16px;padding:22px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer;background:#f5f8f6;transition:.15s}
+  .hint{font-size:11.5px;color:var(--mut);margin-top:5px;line-height:1.45}
+  .err{color:var(--err);font-size:12px;margin-top:8px;display:none;font-weight:600;background:#fdeeee;padding:8px 12px;border-radius:10px}
+  .ok{color:var(--emerald);font-size:12px;margin-top:8px;display:none;font-weight:600;background:var(--emerald-soft);padding:8px 12px;border-radius:10px}
+  .drop{border:1.5px dashed #bfd0c9;border-radius:13px;padding:14px;text-align:center;color:var(--mut);font-size:12.5px;cursor:pointer;background:#f5f8f6;transition:.15s}
   .drop:hover{border-color:var(--sky);background:var(--sky-soft);color:var(--sky)}
   .drop.has{border-color:var(--emerald);color:var(--ink);background:var(--emerald-soft)}
-  .drop img{max-width:100%;max-height:220px;border-radius:12px;margin-top:10px}
-  .steps{font-size:12.5px;color:var(--ink-2);background:var(--warn-soft);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .drop img{max-width:100%;max-height:130px;border-radius:10px;margin-top:8px}
+  .steps{font-size:12px;color:var(--ink-2);background:var(--warn-soft);border-radius:12px;padding:9px 12px;margin-bottom:10px;line-height:1.45}
 
   /* ---------- TRACKING ---------- */
   .track{display:flex;gap:10px;flex-wrap:wrap}
@@ -341,21 +340,6 @@
         </div>
       </div>
     </div>
-
-    <div class="info-row">
-      <div class="info-tile">
-        <div class="it-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg></div>
-        <div><b>Mulai <span id="hargaHero">Rp 0</span></b><span id="hargaHeroNote">harga resmi per pcs</span></div>
-      </div>
-      <div class="info-tile t2">
-        <div class="it-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></div>
-        <div><b>Promo Kolektif</b><span>Beli ≥ 10 pcs Batik 3M gratis +1</span></div>
-      </div>
-      <div class="info-tile t3">
-        <div class="it-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></div>
-        <div><b>Pengiriman &amp; Resi</b><span>Lacak status dari nomor pesanan</span></div>
-      </div>
-    </div>
   </section>
 
   <!-- KATALOG PRODUK -->
@@ -372,95 +356,88 @@
     <div class="kat-dots" id="katDots"></div>
   </section>
 
-  <!-- CHECKOUT 2 KOLOM: FORM KIRI + RINGKASAN STICKY KANAN -->
-  <section class="section" id="pesan">
-    <div class="section-head">
+  <!-- CHECKOUT KOMPAK 1 LAYAR: KIRI (DATA + BUKTI), KANAN (PRODUK + RINGKASAN) -->
+  <section class="section" id="pesan" style="padding-top:24px">
+    <div class="section-head" style="margin-bottom:12px">
       <div><div class="tag">Formulir Checkout</div><h2>Pemesanan Produk</h2></div>
     </div>
 
     <form id="form" class="checkout-grid" autocomplete="off" novalidate>
-      <!-- KOLOM KIRI (3 langkah bersih) -->
-      <div class="checkout-left">
-        <div class="card">
-          <div class="step-tag"><span>1</span> Data Pemesan</div>
-          <h3>Identitas &amp; alamat pengiriman</h3>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <div>
-              <label for="nama" style="margin-top:4px">Nama Pemesan *</label>
-              <input id="nama" name="nama" placeholder="Contoh: Ibu Budi Santoso" required>
-            </div>
-            <div>
-              <label for="hp" style="margin-top:4px">No. HP / WhatsApp *</label>
-              <input id="hp" name="hp" inputmode="tel" placeholder="08xxxxxxxxxx" required>
-            </div>
+      <!-- KOLOM KIRI: 1. Data Pemesan + 3. Bukti Pembayaran -->
+      <div class="card checkout-card">
+        <div class="step-tag"><span>1</span> Data Pemesan</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <label for="nama" style="margin-top:4px">Nama Pemesan *</label>
+            <input id="nama" name="nama" placeholder="Contoh: Ibu Budi Santoso" required>
           </div>
-
-          <label for="alamat">Alamat Pengiriman Lengkap *</label>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px">
-            <button type="button" class="btn btn-ghost" id="btnPickLoc" style="padding:9px 14px;font-size:12.5px">Pilih lokasi di peta</button>
-            <button type="button" class="btn btn-ghost" id="btnLoc" style="padding:9px 14px;font-size:12.5px">Lokasi saya</button>
+          <div>
+            <label for="hp" style="margin-top:4px">No. HP / WhatsApp *</label>
+            <input id="hp" name="hp" inputmode="tel" placeholder="08xxxxxxxxxx" required>
           </div>
-          <div id="locMap" style="height:220px;border-radius:16px;overflow:hidden;display:none;margin-bottom:8px"></div>
-          <textarea id="alamat" name="alamat" placeholder="Jalan, No. rumah, Kantor/UPT, Kelurahan, Kecamatan, Kota, Kode Pos" required></textarea>
-          <div class="hint" id="locInfo">Klik <b>Lokasi saya</b> untuk mendeteksi kota otomatis.</div>
-
-          <label for="catatan">Catatan (opsional)</label>
-          <input id="catatan" name="catatan" placeholder="Contoh: kirim ke kantor, titip resepsionis">
         </div>
 
-        <div class="card">
-          <div class="step-tag"><span>2</span> Pilih Produk</div>
-          <h3>Daftar item &amp; jumlah</h3>
-          <div id="produkEmpty" class="produk-empty">Belum ada produk dipilih. Klik <b>Pilih produk</b> pada katalog di atas, atau tekan <b>+ Tambah produk lain</b>.</div>
-          <div id="produkList"></div>
-          <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk lain</button>
-          <div class="hint" id="hintMin">Produk <b>Baju Batik</b> menampilkan pilihan ukuran <b>S / M / L / XL / XXL</b>.</div>
+        <label for="alamat">Alamat Pengiriman Lengkap *</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:6px">
+          <button type="button" class="btn btn-ghost" id="btnPickLoc" style="padding:7px 12px;font-size:12px">Pilih lokasi di peta</button>
+          <button type="button" class="btn btn-ghost" id="btnLoc" style="padding:7px 12px;font-size:12px">Lokasi saya</button>
+        </div>
+        <div id="locMap" style="height:180px;border-radius:14px;overflow:hidden;display:none;margin-bottom:6px"></div>
+        <textarea id="alamat" name="alamat" placeholder="Jalan, No. rumah, Kantor/UPT, Kelurahan, Kota, Kode Pos" required></textarea>
+        <div class="hint" id="locInfo">Klik <b>Lokasi saya</b> untuk deteksi kota otomatis.</div>
+
+        <label for="catatan">Catatan (opsional)</label>
+        <input id="catatan" name="catatan" placeholder="Contoh: kirim ke kantor, titip resepsionis">
+
+        <hr class="form-sep">
+
+        <div class="step-tag"><span>3</span> Bukti Pembayaran</div>
+        <div class="steps" id="stepsInfo">
+          Kirim pesanan dulu untuk dapat nomor pesanan &amp; total bayar, lalu upload bukti transfer di sini.
+          <div id="bankInfoBox" style="margin-top:4px;font-weight:700;color:var(--ink);display:none"></div>
         </div>
 
-        <div class="card">
-          <div class="step-tag"><span>3</span> Bukti Pembayaran</div>
-          <h3>Upload bukti transfer</h3>
-          <div class="steps" id="stepsInfo">
-            Setelah menekan <b>Kirim Pesanan</b>, Anda mendapatkan nomor pesanan &amp; total bayar. Lalu upload foto bukti transfer di bawah ini dan tekan <b>Kirim Bukti</b>.
-            <div id="bankInfoBox" style="margin-top:6px;font-weight:700;color:var(--ink);display:none"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+          <div>
+            <label for="namaTransfer" style="margin-top:0">Nama Pengirim</label>
+            <input id="namaTransfer" placeholder="Opsional (sesuai mutasi)">
           </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
-            <div>
-              <label for="namaTransfer" style="margin-top:0">Nama Pengirim / Rekening</label>
-              <input id="namaTransfer" placeholder="Opsional (sesuai mutasi)">
-            </div>
-            <div>
-              <label for="bankTransfer" style="margin-top:0">Bank / E-Wallet</label>
-              <select id="bankTransfer">
-                <option value="">-- Pilih --</option>
-                <option>Mandiri</option>
-                <option>BNI</option>
-                <option>BRI</option>
-                <option>BCA</option>
-                <option>BSI</option>
-                <option>Jago</option>
-                <option>DANA</option>
-                <option>QRIS</option>
-                <option>Tunai</option>
-                <option>Lainnya</option>
-              </select>
-            </div>
+          <div>
+            <label for="bankTransfer" style="margin-top:0">Bank / E-Wallet</label>
+            <select id="bankTransfer">
+              <option value="">-- Pilih --</option>
+              <option>Mandiri</option>
+              <option>BNI</option>
+              <option>BRI</option>
+              <option>BCA</option>
+              <option>BSI</option>
+              <option>Jago</option>
+              <option>DANA</option>
+              <option>QRIS</option>
+              <option>Tunai</option>
+              <option>Lainnya</option>
+            </select>
           </div>
-
-          <div class="drop" id="drop">
-            <div id="dropText">Ketuk / klik untuk memilih foto bukti bayar</div>
-            <input type="file" id="bukti" accept="image/*" hidden>
-          </div>
-          <div class="hint">Foto dikompres otomatis agar tetap jelas dilihat admin &amp; rapi tersimpan.</div>
-          <div class="err" id="errBukti">Bukti bayar wajib dipilih.</div>
         </div>
+
+        <div class="drop" id="drop">
+          <div id="dropText">Ketuk / klik untuk memilih foto bukti bayar</div>
+          <input type="file" id="bukti" accept="image/*" hidden>
+        </div>
+        <div class="err" id="errBukti">Bukti bayar wajib dipilih.</div>
       </div>
 
-      <!-- KOLOM KANAN: RINGKASAN STICKY -->
-      <aside class="card summary-card">
-        <h3>Ringkasan Pesanan</h3>
+      <!-- KOLOM KANAN: 2. Pilih Produk (di atas!) + Ringkasan Pesanan -->
+      <div class="card checkout-card">
+        <div class="step-tag"><span>2</span> Pilih Produk &amp; Jumlah</div>
+        <div id="produkEmpty" class="produk-empty">Belum ada produk dipilih. Klik <b>Pilih produk</b> di katalog atas atau <b>+ Tambah produk lain</b>.</div>
+        <div id="produkList"></div>
+        <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk lain</button>
+        <div class="hint" id="hintMin">Produk <b>Baju Batik</b> menampilkan ukuran <b>S–XXL</b>.</div>
+
+        <hr class="form-sep">
+
+        <h3 style="margin-bottom:8px">Ringkasan Pesanan</h3>
         <div class="sum-list" id="summaryItems">
           <div class="sum-empty">Belum ada produk dipilih.</div>
         </div>
@@ -477,12 +454,12 @@
         </div>
         <div class="ok" id="bonusInfo"></div>
 
-        <button type="submit" class="btn btn-gold" id="btnKirim" style="width:100%;margin-top:16px;padding:13px">Kirim Pesanan</button>
+        <button type="submit" class="btn btn-gold" id="btnKirim" style="width:100%;margin-top:14px;padding:12px">Kirim Pesanan</button>
         <a id="waNotif" class="btn btn-ghost" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:8px;display:none;text-decoration:none">Kirim Notifikasi ke Admin (WA)</a>
-        <div class="hint" id="setelahKirim" style="margin-top:10px"></div>
+        <div class="hint" id="setelahKirim" style="margin-top:8px"></div>
         <div class="err" id="errForm"></div>
         <div class="ok" id="okMsg"></div>
-      </aside>
+      </div>
     </form>
   </section>
 
