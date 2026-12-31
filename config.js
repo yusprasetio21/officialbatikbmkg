@@ -6,7 +6,7 @@
    ========================================================= */
 window.CONFIG = {
   // URL Web App hasil deploy Google Apps Script (wajib diakhiri /exec)
-  WEB_APP_URL: "https://script.google.com/macros/s/GANTI_DENGAN_URL_ANDA/exec",
+  WEB_APP_URL: "https://script.google.com/macros/s/AKfycbwuamdGYDD0htrzHLNqBMQLZov5B_OgWITkp0FLZqY3rTYJUKjkNy_KPF529Xq3OCtZ4Q/exec",
 
   // Token rahasia - HARUS sama dengan var SECRET di Code.gs
   SECRET: "ganti-token-rahasia",
