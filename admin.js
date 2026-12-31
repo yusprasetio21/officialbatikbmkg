@@ -1,6 +1,6 @@
 /* =========================================================
    ADMIN — Beli Batik BMKG
-   - Dashboard: total terjual, uang masuk, penjualan per ukuran, peta pembeli
+   - Dashboard: total terjual, uang masuk, penjualan per produk, peta pembeli
    - Kelola pesanan: status → packing → kirim (res.kirim) → selesai
    Memanggil Apps Script (Code.gs): aksi "list" & "update"
    ========================================================= */
@@ -78,12 +78,16 @@
     return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  /* ---------- parse ukuran: "L 3 pcs, XL 2 pcs" -> {L:3, XL:2} ---------- */
+  /* ---------- parse detail pesanan: "Kain Batik 3 Meter 3 pcs, Bisban 1 pcs" -> {nama: qty} ---------- */
   function parseUkuran(str) {
     const out = {};
     String(str || "").split(",").forEach((part) => {
-      const m = part.trim().match(/^(\S+)\s+(\d+)/);
-      if (m) out[m[1].toUpperCase()] = (out[m[1].toUpperCase()] || 0) + parseInt(m[2], 10);
+      const p = part.trim();
+      const m = p.match(/^(.+?)\s+(\d+)\s*(?:pcs)?$/i);
+      if (m) {
+        const nama = m[1].trim().toUpperCase();
+        out[nama] = (out[nama] || 0) + parseInt(m[2], 10);
+      }
     });
     return out;
   }
@@ -153,7 +157,7 @@
     $("stAll").textContent = rp(st.totalSemua);
     $("stAllSub").textContent = "semua pesanan";
 
-    /* chart per ukuran */
+    /* chart per produk */
     const keys = Object.keys(st.perUkuran).sort((a, b) => st.perUkuran[b] - st.perUkuran[a]);
     const max = Math.max.apply(null, keys.map((k) => st.perUkuran[k]).concat([1]));
     $("sizeChart").innerHTML = keys.length
@@ -309,7 +313,7 @@
           ? '<a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#0f4c81;font-weight:600">Buka di Google Maps ↗</a>'
           : '<span style="color:#5b7183">tidak ada koordinat (pakai tebakan kota)</span>';
       })() + '</span>' +
-      '<b>Ukuran</b><span>' + esc(r.ukuran) + '</span>' +
+      '<b>Produk</b><span>' + esc(r.ukuran) + '</span>' +
       '<b>Total</b><span>' + rp(r.total) + ' (' + r.pcs + ' pcs × ' + rp(r.harga) + ')</span>' +
       '<b>Catatan</b><span>' + (esc(r.catatan) || '—') + '</span>' +
       '<b>Status</b><span>' + esc(r.status) + '</span>';

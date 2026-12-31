@@ -53,6 +53,35 @@
   .art .badge{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:12px;box-shadow:var(--shadow)}
   .art .badge b{display:block;font-family:"Playfair Display",serif;font-size:16px}
 
+  /* =========================================================
+     KATALOG PRODUK
+     ========================================================= */
+  .grid-produk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .p-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;transition:.18s;position:relative}
+  .p-card:hover{transform:translateY(-3px);border-color:var(--gold)}
+  .p-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
+    background-image:var(--batic-parang);opacity:.9;pointer-events:none;z-index:2}
+  .p-img{height:132px;background:
+      repeating-linear-gradient(115deg,rgba(29,111,184,.10) 0 1px,transparent 1px 8px),
+      radial-gradient(circle at 25% 30%,rgba(29,111,184,.22),transparent 52%),
+      radial-gradient(circle at 78% 78%,rgba(15,76,129,.16),transparent 50%),#eaf2fa;
+    display:grid;place-items:center;font-family:"Playfair Display",serif;font-size:34px;color:var(--gold-d);opacity:.9}
+  .p-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .p-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .p-kode{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);font-weight:700}
+  .p-nama{font-family:"Playfair Display",serif;font-size:17px;font-weight:600;line-height:1.25}
+  .p-desk{font-size:12.5px;color:var(--mut);flex:1}
+  .p-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px}
+  .p-harga{font-family:"Playfair Display",serif;font-size:20px;font-weight:700;color:var(--brown)}
+  .p-harga small{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--mut)}
+  .p-stok{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .p-stok.ada{color:#1f6a49;background:#e6f3ec;border:1px solid #b9dfca}
+  .p-stok.banyak{color:#0f4c81;background:#eaf3fc;border:1px solid #bcd3e8}
+  .p-stok.habis{color:#c0392b;background:#fbeceb;border:1px solid #efc3bf}
+  .p-beli{width:100%;margin-top:9px}
+  .p-card.habis{opacity:.62}
+
   /* ---------- SECTION ---------- */
   .section{padding:26px 0 8px}
   .section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
@@ -201,7 +230,7 @@
       <div class="kicker">Koleksi Meteo · Batik BMKG</div>
       <h1>Batik seragam dengan <em style="color:var(--gold);font-style:normal">sentuhan khas</em></h1>
       <p id="descHero">Kain batik printing premium, nyaman dipakai harian &amp; seragam. Pesan custom ukuran — data langsung masuk ke admin.</p>
-      <div class="price"><b id="hargaHero">Rp 0</b><span>per pcs</span></div>
+      <div class="price"><b id="hargaHero">Rp 0</b><span id="hargaHeroNote">mulai per pcs</span></div>
       <div class="cta">
         <a class="btn btn-gold" href="#pesan" style="text-decoration:none">Pesan Sekarang</a>
         <a class="btn btn-ghost" href="#lacak" style="text-decoration:none">Lacak Pesanan</a>
@@ -212,6 +241,17 @@
     </div>
   </section>
 
+  <!-- KATALOG PRODUK -->
+  <section class="section" id="katalog">
+    <div class="section-head">
+      <div><div class="tag">Katalog</div><h2>Pilih produk batik kamu</h2></div>
+      <div class="hint" style="margin:0">Harga &amp; stok terbaru · Desember 2026</div>
+    </div>
+    <div class="grid-produk" id="gridProduk"></div>
+  </section>
+
+  <!-- FORM (utama — pembeli langsung di sini) -->
+  <section class="section" id="pesan">
   <!-- FORM (utama — pembeli langsung di sini) -->
   <section class="section" id="pesan">
     <div class="section-head">
@@ -247,11 +287,11 @@
 
       <!-- KANAN -->
       <div class="card">
-        <div class="step-tag"><span>2</span> Pesanan &amp; Ukuran</div>
-        <h3>Pilih ukuran &amp; jumlah</h3>
+        <div class="step-tag"><span>2</span> Pesanan &amp; Produk</div>
+        <h3>Pilih produk &amp; jumlah</h3>
 
-        <div id="ukuranList"></div>
-        <button type="button" class="btn btn-ghost add" id="addUkuran">+ Tambah baris ukuran</button>
+        <div id="produkList"></div>
+        <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk</button>
         <div class="hint" id="hintMin">Total pcs minimal 1.</div>
 
         <div class="total">

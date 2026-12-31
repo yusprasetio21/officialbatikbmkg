@@ -12,18 +12,60 @@ window.CONFIG = {
   // Token halaman admin (admin.html) — boleh beda dari SECRET
   ADMIN_TOKEN: "admin-batik-123",
 
-  // Rupiah (Rp)
-  HARGA_SATUAN: 150000,
-
-  // Data produk (dipakai untuk tampilan di kartu produk)
-  NAMA_PRODUK: "Batik BMKG",
-  DESKRIPSI_PRODUK: "Kain batik printing premium, nyaman dipakai harian & seragam.",
+  // ---------- PRODUK (katalog) ----------
+  // Harga & stok mengacu ke Laporan Persediaan Stok Barang Desember 2026.
+  // stok: 0 = tidak dibatasi (bebas dipesan), > 0 = dibatasi sejumlah itu.
+  // Boleh tambah/kurangi item; urutan tampil = urutan di sini.
+  PRODUK: [
+    {
+      kode: "BATIK BMKG-3M",
+      nama: "Kain Batik DWP BMKG 3 Meter",
+      harga: 140000,
+      stok: 433,
+      unit: "pcs",
+      deskripsi: "Kain batik printing premium 3 meter, nyaman dipakai harian & seragam.",
+      gambar: ""
+    },
+    {
+      kode: "BATIK BMKG-XXL",
+      nama: "Kain Batik DWP BMKG XXL",
+      harga: 160000,
+      stok: 20,
+      unit: "pcs",
+      deskripsi: "Kain batik DWP BMKG potongan XXL.",
+      gambar: ""
+    },
+    {
+      kode: "JILBAB BATIK BMKG",
+      nama: "Jilbab Batik DWP BMKG",
+      harga: 30000,
+      stok: 347,
+      unit: "pcs",
+      deskripsi: "Jilbab batik DWP BMKG, motif serasi dengan kain batiknya.",
+      gambar: ""
+    },
+    {
+      kode: "BISBAN",
+      nama: "Bisban",
+      harga: 19000,
+      stok: 0,
+      unit: "pcs",
+      deskripsi: "Bisban (kain penutup kepala) untuk seragam.",
+      gambar: ""
+    },
+    {
+      kode: "BATIK NASIONAL 3M",
+      nama: "Kain Batik DWP Nasional",
+      harga: 320000,
+      stok: 0,
+      unit: "pcs",
+      deskripsi: "Kain batik DWP Nasional 3 meter.",
+      gambar: ""
+    }
+  ],
 
   // Batas minimal total pcs per pesanan (set 1 = tanpa batas minimal)
   MIN_PCS: 1,
-
-  // Pilihan ukuran (boleh ditambah/dikurangi)
-  UKURAN: ["S", "M", "L", "XL", "XXL", "XXXL"],
 
   // URL Cloudflare Worker untuk upload foto bukti bayar (lihat README.md bagian "Bukti bayar")
   UPLOAD_URL: "",

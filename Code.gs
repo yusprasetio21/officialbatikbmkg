@@ -22,13 +22,13 @@ var SHEET_PENGATURAN = "Pengaturan";
 /* Header tabel Pesanan (urutan kolom — JANGAN diacak setelah ada data) */
 var HEADERS_PESANAN = [
   "No. Pesanan", "Waktu", "Nama Pemesan", "No. HP", "Alamat Pengiriman",
-  "Detail Ukuran", "Total Pcs", "Harga Satuan", "Total Bayar",
+  "Detail Pesanan", "Total Pcs", "Harga Satuan", "Total Bayar",
   "Catatan", "Status", "Link Bukti Bayar", "No. Resi", "Kurir", "Keterangan",
   "Latitude", "Longitude", "Kota"
 ];
 
 /* Header tabel DetailUkuran */
-var HEADERS_UKURAN = ["No. Pesanan", "Ukuran", "Jumlah (pcs)", "Subtotal"];
+var HEADERS_UKURAN = ["No. Pesanan", "Produk", "Jumlah", "Subtotal"];
 
 /* Peta kolom Pesanan (1-based) */
 var COL = {
@@ -140,48 +140,62 @@ function aksiSaveSettings_(data) {
 }
 
 /* ---------- Aksi 1: buat pesanan ---------- */
+/* Item dari frontend: [{ kode, nama, harga, unit, qty }, ...]
+   Total dihitung per item (harga x qty), bukan satu harga satuan. */
 function aksiPesanan_(data) {
   var nama = String(data.nama || "").trim();
   var hp = String(data.hp || "").trim().replace(/[^0-9+]/g, "");
   var alamat = String(data.alamat || "").trim();
   var items = data.items || [];
-  var hargaSatuan = Number(data.harga_satuan || 0);
+  var hargaSatuanLama = Number(data.harga_satuan || 0); // fallback data lama
 
   if (nama.length < 2) return json_({ ok: false, error: "Nama pemesan wajib diisi." });
   if (hp.length < 8) return json_({ ok: false, error: "No. HP tidak valid." });
   if (alamat.length < 8) return json_({ ok: false, error: "Alamat pengiriman terlalu pendek." });
-  if (!items.length) return json_({ ok: false, error: "Minimal 1 ukuran." });
+  if (!items.length) return json_({ ok: false, error: "Minimal 1 produk." });
 
   var totalPcs = 0;
+  var total = 0;
+  var ringkasArr = [];
+  var detail = [];
+
   for (var i = 0; i < items.length; i++) {
-    var q = parseInt(items[i].qty, 10) || 0;
-    if (q > 0) totalPcs += q;
+    var it = items[i];
+    var q = parseInt(it.qty, 10) || 0;
+    if (q <= 0) continue;
+    var namaIt = String(it.nama || it.kode || "").trim();
+    var kodeIt = String(it.kode || "").trim();
+    var hargaIt = Number(it.harga || 0) || hargaSatuanLama;
+    var unitIt = String(it.unit || "pcs");
+    var sub = hargaIt * q;
+
+    totalPcs += q;
+    total += sub;
+    detail.push({ kode: kodeIt, nama: namaIt, unit: unitIt, qty: q, harga: hargaIt, subtotal: sub });
+    ringkasArr.push(namaIt + " " + q + " " + unitIt);
   }
+
   if (totalPcs <= 0) return json_({ ok: false, error: "Jumlah pcs minimal 1." });
 
-  var total = totalPcs * hargaSatuan;
   var sh = getSheet_(SHEET_PESANAN, HEADERS_PESANAN);
   var last = sh.getLastRow();
   var nomor = genNomor_(sh, last);
-
-  var ringkas = items
-    .filter(function (it) { return (parseInt(it.qty, 10) || 0) > 0; })
-    .map(function (it) { return String(it.ukuran).toUpperCase() + " " + (parseInt(it.qty, 10) || 0) + " pcs"; })
-    .join(", ");
+  var ringkas = ringkasArr.join(", ");
 
   sh.appendRow([
     nomor, new Date(), nama, hp, alamat, ringkas, totalPcs,
-    hargaSatuan, total, String(data.catatan || ""),
+    hargaSatuanLama, total, String(data.catatan || ""),
     "Menunggu Pembayaran", "", "", "", "",
     String(data.lat || ""), String(data.lon || ""), String(data.kota || "")
   ]);
   formatBaris_(sh, last + 1);
 
+  // Sheet DetailUkuran kolom lama [No. Pesanan, Ukuran, Jumlah, Subtotal]
+  // sekarang diisi PRODUK: [No. Pesanan, Kode Produk, Jumlah, Subtotal]
   var shU = getSheet_(SHEET_UKURAN, HEADERS_UKURAN);
-  for (var j = 0; j < items.length; j++) {
-    var u = parseInt(items[j].qty, 10) || 0;
-    if (u <= 0) continue;
-    shU.appendRow([nomor, String(items[j].ukuran).toUpperCase(), u, u * hargaSatuan]);
+  for (var j = 0; j < detail.length; j++) {
+    var d = detail[j];
+    shU.appendRow([nomor, (d.kode || d.nama), d.qty, d.subtotal]);
     formatBaris_(shU, shU.getLastRow());
   }
 

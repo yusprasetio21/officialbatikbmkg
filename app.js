@@ -13,31 +13,116 @@
   const $ = (id) => document.getElementById(id);
   const rp = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
 
-  /* ---------- 1. Render info produk ---------- */
+  /* ---------- 1. Katalog produk ---------- */
+  const PRODUK = Array.isArray(C.PRODUK) && C.PRODUK.length ? C.PRODUK : [];
+  const KODE_DEFAULT = PRODUK.length ? PRODUK[0].kode : "";
+
+  function produkByKode(kode) {
+    return PRODUK.find((p) => p.kode === kode) || PRODUK[0] || null;
+  }
+  function stokProduk(kode) {
+    const p = produkByKode(kode);
+    return p ? Number(p.stok) || 0 : 0;
+  }
+  function unitProduk(kode) {
+    const p = produkByKode(kode);
+    return (p && p.unit) || "pcs";
+  }
+
   $("judulApp").textContent = C.NAMA_APP || "Beli Batik BMKG";
   document.title = C.NAMA_APP || "Beli Batik BMKG";
-  $("hargaHero").textContent = rp(C.HARGA_SATUAN);
-  $("descHero").textContent = C.DESKRIPSI_PRODUK || "";
+
+  function renderHargaHero() {
+    const el = $("hargaHero");
+    if (!el) return;
+    if (!PRODUK.length) { el.textContent = "-"; return; }
+    const min = Math.min.apply(null, PRODUK.map((p) => Number(p.harga) || 0));
+    el.textContent = rp(min);
+    const note = $("hargaHeroNote");
+    if (note) note.textContent = "mulai per " + (PRODUK[0].unit || "pcs");
+  }
+
   const thn = document.getElementById("tahun");
   if (thn) thn.textContent = new Date().getFullYear();
 
-  /* ---------- 2. Baris ukuran dinamis ---------- */
-  const listEl = $("ukuranList");
-  function buatBaris(ukuranDefault) {
+  /* ---------- 1b. Grid katalog ---------- */
+  function labelStok(p) {
+    const s = Number(p.stok) || 0;
+    if (s <= 0) return { cls: "banyak", txt: "Tersedia" };
+    if (s <= 20) return { cls: "habis", txt: "Sisa " + s };
+    return { cls: "ada", txt: "Stok " + s };
+  }
+
+  function renderKatalog() {
+    const grid = $("gridProduk");
+    if (!grid) return;
+    grid.innerHTML = "";
+    PRODUK.forEach((p) => {
+      const st = labelStok(p);
+      const card = document.createElement("article");
+      card.className = "p-card";
+
+      const img = document.createElement("div");
+      img.className = "p-img";
+      if (p.gambar) {
+        const im = document.createElement("img");
+        im.src = p.gambar; im.alt = p.nama; im.loading = "lazy";
+        img.appendChild(im);
+      } else {
+        img.textContent = (p.nama || "B").trim().charAt(0).toUpperCase();
+      }
+
+      const body = document.createElement("div");
+      body.className = "p-body";
+      body.innerHTML =
+        '<div class="p-kode">' + esc(p.kode || "") + '</div>' +
+        '<div class="p-nama">' + esc(p.nama || "") + '</div>' +
+        '<div class="p-desk">' + esc(p.deskripsi || "") + '</div>' +
+        '<div class="p-foot">' +
+          '<div class="p-harga">' + rp(p.harga) + ' <small>/ ' + esc(p.unit || "pcs") + '</small></div>' +
+          '<div class="p-stok ' + st.cls + '">' + st.txt + '</div>' +
+        '</div>';
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-gold p-beli";
+      btn.textContent = "Pilih produk ini";
+      btn.addEventListener("click", () => {
+        tambahProduk(p.kode);
+        const tgt = document.getElementById("pesan");
+        if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+        toast("Ditambahkan: " + p.nama, "good");
+      });
+
+      body.appendChild(btn);
+      card.append(img, body);
+      grid.appendChild(card);
+    });
+  }
+
+  /* ---------- 2. Baris produk dinamis ---------- */
+  const listEl = $("produkList");
+
+  function buatBaris(kodeDefault) {
+    if (!PRODUK.length) return;
     const row = document.createElement("div");
     row.className = "ukuran-row";
+
     const sel = document.createElement("select");
-    (C.UKURAN || ["S", "M", "L", "XL", "XXL"]).forEach((u) => {
+    PRODUK.forEach((p) => {
       const o = document.createElement("option");
-      o.value = u; o.textContent = "Ukuran " + u;
-      if (u === ukuranDefault) o.selected = true;
+      o.value = p.kode;
+      o.textContent = p.nama + " â€” " + rp(p.harga);
+      if (p.kode === kodeDefault) o.selected = true;
       sel.appendChild(o);
     });
+
     const qty = document.createElement("input");
     qty.type = "number"; qty.min = "1"; qty.value = "1"; qty.inputMode = "numeric";
-    qty.setAttribute("aria-label", "Jumlah pcs");
+    qty.setAttribute("aria-label", "Jumlah");
+
     const del = document.createElement("button");
-    del.type = "button"; del.className = "btn-del"; del.textContent = "×";
+    del.type = "button"; del.className = "btn-del"; del.textContent = "Ã—";
     del.title = "Hapus baris";
     del.addEventListener("click", () => {
       if (listEl.children.length > 1) row.remove(); else { qty.value = "1"; }
@@ -45,31 +130,53 @@
     });
     sel.addEventListener("change", hitungTotal);
     qty.addEventListener("input", hitungTotal);
+
     row.append(sel, qty, del);
     listEl.appendChild(row);
     hitungTotal();
   }
 
-  $("addUkuran").addEventListener("click", () => buatBaris());
+  function tambahProduk(kode) {
+    buatBaris(kode || KODE_DEFAULT);
+  }
 
-  /* ---------- 3. Hitung total (custom ukuran) ---------- */
+  const addProdukBtn = $("addProduk");
+  if (addProdukBtn) addProdukBtn.addEventListener("click", () => buatBaris());
+
+  /* ---------- 3. Hitung total ---------- */
   function kumpulkanPesanan() {
     const items = [];
     listEl.querySelectorAll(".ukuran-row").forEach((row) => {
-      const ukuran = row.querySelector("select").value;
+      const kode = row.querySelector("select").value;
       const qty = parseInt(row.querySelector("input").value, 10) || 0;
-      if (qty > 0) items.push({ ukuran, qty });
+      if (qty > 0) {
+        const p = produkByKode(kode) || {};
+        items.push({
+          kode: kode,
+          nama: p.nama || kode,
+          harga: Number(p.harga) || 0,
+          unit: p.unit || "pcs",
+          qty: qty
+        });
+      }
     });
     return items;
   }
+
   function hitungTotal() {
     const items = kumpulkanPesanan();
     const totalPcs = items.reduce((a, b) => a + b.qty, 0);
-    $("totalPcs").textContent = totalPcs + " pcs";
-    $("totalBayar").textContent = rp(totalPcs * (Number(C.HARGA_SATUAN) || 0));
-    return { items, totalPcs, total: totalPcs * (Number(C.HARGA_SATUAN) || 0) };
+    const total = items.reduce((a, b) => a + (Number(b.harga) || 0) * b.qty, 0);
+    const elPcs = $("totalPcs");
+    if (elPcs) elPcs.textContent = totalPcs + " pcs";
+    const elTot = $("totalBayar");
+    if (elTot) elTot.textContent = rp(total);
+    return { items, totalPcs, total };
   }
 
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
   /* ---------- 4. Toast ---------- */
   let toastTimer = null;
   function toast(msg, type) {
@@ -158,7 +265,7 @@
     if (!/^[0-9+\-\s]{8,18}$/.test(hp)) return "No. HP tidak valid (min 8 angka).";
     if (alamat.length < 8) return "Alamat pengiriman terlalu pendek.";
     const { items, totalPcs } = kumpulkanPesanan();
-    if (!items.length) return "Pilih minimal 1 ukuran dengan jumlah > 0.";
+    if (!items.length) return "Pilih minimal 1 produk dengan jumlah > 0.";
     if (totalPcs < (C.MIN_PCS || 1)) return "Minimal pemesanan " + (C.MIN_PCS || 1) + " pcs.";
     return "";
   }
@@ -173,9 +280,9 @@
       hp: $("hp").value.trim(),
       alamat: $("alamat").value.trim(),
       catatan: $("catatan").value.trim(),
-      items,                 // [{ukuran:"L", qty:3}, ...]
+      items,                 // [{kode, nama, harga, unit, qty}, ...]
       total_pcs: totalPcs,
-      harga_satuan: Number(C.HARGA_SATUAN) || 0,
+      harga_satuan: 0, // harga per produk ada di items
       // lokasi (dari tombol "Gunakan lokasi saya" / peta)
       lat: LOKASI.lat,
       lon: LOKASI.lon,
@@ -234,7 +341,7 @@
         setTimeout(() => {
           $("form").reset();
           listEl.innerHTML = "";
-          buatBaris("L");
+          buatBaris(KODE_DEFAULT);
           nomorPesananAktif = null;
           LOKASI.lat = ""; LOKASI.lon = ""; LOKASI.kota = "";
           if (pickMarker) pickMarker.remove(); pickMarker = null;
@@ -340,13 +447,13 @@
     const wa = String(SET.wa_admin || C.WA_ADMIN || "").replace(/[^0-9]/g, "");
     if (!wa) return "";
     const { items } = kumpulkanPesanan();
-    const detail = items.map((i) => i.ukuran + " " + i.qty + " pcs").join(", ");
+    const detail = items.map((i) => i.nama + " " + i.qty + " " + (i.unit || "pcs")).join(", ");
     const msg =
       "*PESANAN BARU — " + (C.NAMA_APP || "Beli Batik BMKG") + "*\n" +
       "No. Pesanan: " + noPesanan + "\n" +
       "Nama: " + $("nama").value.trim() + "\n" +
       "HP: " + $("hp").value.trim() + "\n" +
-      "Ukuran: " + detail + "\n" +
+      "Produk: " + detail + "\n" +
       "Total Bayar: " + rp(total) + "\n" +
       "Alamat: " + $("alamat").value.trim() +
       ($("catatan").value.trim() ? "\nCatatan: " + $("catatan").value.trim() : "") +
@@ -391,7 +498,7 @@
         '<div class="tin">' +
           '<b>No. Pesanan</b><span><b>' + esc(p.no) + '</b></span>' +
           '<b>Nama</b><span>' + esc(p.nama) + '</span>' +
-          '<b>Ukuran</b><span>' + esc(p.ukuran) + ' (' + p.pcs + ' pcs)</span>' +
+          '<b>Produk</b><span>' + esc(p.ukuran) + ' (' + p.pcs + ' pcs)</span>' +
           '<b>Total Bayar</b><span>' + rp(p.total) + '</span>' +
           '<b>Alamat</b><span>' + esc(p.alamat) + '</span>' +
           '<b>Status</b><span>' + esc(p.status) + '</span>' +
@@ -409,7 +516,7 @@
   });
 
   /* ---------- 9b. Pengaturan dari sheet (WA admin, link sheet, harga) ---------- */
-  const SET = { wa_admin: C.WA_ADMIN || "", link_sheet: "", harga_satuan: C.HARGA_SATUAN || 0, catatan: "" };
+  const SET = { wa_admin: C.WA_ADMIN || "", link_sheet: "", catatan: "" };
   const SHEET_LINK_KEY = "batik_sheet_link";
 
   async function muatPengaturanPublik() {
@@ -417,19 +524,14 @@
       const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getSettings" });
       if (out.wa_admin) SET.wa_admin = String(out.wa_admin).replace(/[^0-9]/g, "");
       if (out.link_sheet) SET.link_sheet = out.link_sheet;
-      if (out.harga_satuan) { SET.harga_satuan = out.harga_satuan; }
+      // harga sekarang per produk (lihat C.PRODUK), jadi setting harga_satuan lama diabaikan
       if (out.catatan) SET.catatan = out.catatan;
     } catch (e) { /* pakai config.js */ }
     renderPengaturanUI();
   }
 
   function renderPengaturanUI() {
-    // harga tampil mengikuti setting bila ada
-    if (SET.harga_satuan) {
-      C.HARGA_SATUAN = SET.harga_satuan;
-      $("hargaHero").textContent = rp(SET.harga_satuan);
-      hitungTotal();
-    }
+    // harga sekarang per produk (lihat C.PRODUK), setting harga_satuan lama diabaikan
     // tombol lihat google sheet
     let wrap = document.getElementById("sheetLinkWrap");
     if (SET.link_sheet) {
@@ -446,6 +548,8 @@
   }
 
   /* ---------- 10. Init ---------- */
-  buatBaris(C.UKURAN && C.UKURAN.includes("L") ? "L" : (C.UKURAN || ["L"])[0]);
+  renderHargaHero();
+  renderKatalog();
+  buatBaris(KODE_DEFAULT);
   muatPengaturanPublik();
 })();
