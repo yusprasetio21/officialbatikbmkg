@@ -158,99 +158,159 @@
     } catch (e) { /* tetap pakai fallback config.js */ }
   }
 
-  /* ---------- 1e. Boutique Hero Spotlight Slider ---------- */
+  /* ---------- 1e. Full-Card Banner Slider (Foto Full / Pengumuman) ---------- */
   const SLIDER_KEY = "batik_hero_slides";
   const BANNER_FOTO_CACHE_KEY = "batik_banner_fotos";
   let BANNER_FOTOS = {};
   try { BANNER_FOTOS = JSON.parse(localStorage.getItem(BANNER_FOTO_CACHE_KEY) || "{}") || {}; } catch (e) { BANNER_FOTOS = {}; }
 
-  let HERO_SLIDES = Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length
-    ? C.HERO_SLIDES.map((s, i) => Object.assign({ foto_id: "SL-" + (i + 1) }, s))
-    : [
-        { foto_id: "SL-1", badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium yang halus dan nyaman.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }
-      ];
+  let HERO_SLIDES = (function () {
+    try {
+      const localRaw = localStorage.getItem(SLIDER_KEY);
+      if (localRaw !== null && localRaw !== "") {
+        const parsed = JSON.parse(localRaw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    // Jika terhubung ke Google Sheet, tunggu getSettings dulu agar slide default tidak sempat berkedip
+    if (getWebAppUrl()) return [];
+    return Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length
+      ? C.HERO_SLIDES.map((s, i) => Object.assign({ foto_id: "SL-" + (i + 1) }, s))
+      : [];
+  })();
   let scIdx = 0, scTimer = null, scProg = 0, scPaused = false;
   const SC_DURATION = 5200;
 
   function activeHeroSlides() {
-    const arr = HERO_SLIDES.filter((s) => s && s.aktif !== false);
-    return arr.length ? arr : HERO_SLIDES.slice(0, 1);
+    return HERO_SLIDES.filter((s) => s && s.aktif !== false);
+  }
+
+  function isLightHex(hex) {
+    const h = String(hex || "").replace("#", "").trim();
+    if (h.length !== 6) return false;
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return (r * 0.299 + g * 0.587 + b * 0.114) > 180;
+  }
+
+  function applyFontStyle(el, styleKey) {
+    const k = String(styleKey || "bold").toLowerCase();
+    if (k === "regular") { el.style.fontWeight = "400"; el.style.fontStyle = "normal"; }
+    else if (k === "italic") { el.style.fontWeight = "500"; el.style.fontStyle = "italic"; }
+    else if (k === "bold-italic") { el.style.fontWeight = "800"; el.style.fontStyle = "italic"; }
+    else { el.style.fontWeight = "800"; el.style.fontStyle = "normal"; }
   }
 
   function renderHeroSlider() {
+    const sec = document.getElementById("produk");
     const track = $("scTrack"), dots = $("scDots"), box = $("heroShowcase");
     if (!track || !dots || !box) return;
     const slides = activeHeroSlides();
-    if (!slides.length) return;
+    if (!slides.length) {
+      if (scTimer) clearInterval(scTimer);
+      if (sec) sec.style.display = "none";
+      return;
+    }
+    if (sec) sec.style.display = "";
     if (scIdx >= slides.length) scIdx = 0;
 
     track.innerHTML = "";
     dots.innerHTML = "";
+    const defaultBgs = ["#eaf4f9", "#e7f5ee", "#faf3e3", "#edf2f7"];
 
     slides.forEach((s, i) => {
       const p = s.kode ? produkByKode(s.kode) : null;
+      // HANYA pakai foto yang diupload khusus di menu Banner (TIDAK dicampur foto produk!)
+      const fotoId = String(s.foto_id || "").trim().toUpperCase();
+      const bannerImg = fotoId ? (BANNER_FOTOS[fotoId] || "") : "";
+      const hasPhoto = !!bannerImg;
+
       const el = document.createElement("article");
-      const tone = "tone-" + ((i % 4) + 1);
-      el.className = "sc-slide " + tone + (i === scIdx ? " active" : "");
+      const bgColor = s.bg_color || defaultBgs[i % defaultBgs.length];
+      const overlayMode = hasPhoto ? (s.overlay || "dark") : "none";
+      const textColor = s.text_color || (hasPhoto && overlayMode === "dark" ? "#ffffff" : "#141918");
+      const isLightText = isLightHex(textColor);
+
+      el.className = "sc-slide" + (i === scIdx ? " active" : "") + (isLightText ? " is-light-text" : "");
+      el.style.background = bgColor;
+      el.style.color = textColor;
+
+      if (hasPhoto) {
+        const im = document.createElement("img");
+        im.className = "sc-bg-img";
+        im.src = bannerImg;
+        im.alt = s.title || "Banner DWP BMKG";
+        el.appendChild(im);
+
+        const ov = document.createElement("div");
+        ov.className = "sc-overlay ov-" + overlayMode;
+        el.appendChild(ov);
+      }
 
       const content = document.createElement("div");
       content.className = "sc-content";
-      const headingTag = i === 0 ? "h1" : "h2";
-      const stockTxt = p
-        ? (isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis"))
-        : "";
-      const metaHtml = p
-        ? '<div class="sc-meta"><strong>' + rp(p.harga) + '</strong>' +
-          '<span class="sep-dot">·</span><span>' + stockTxt + '</span></div>'
-        : '<div class="sc-meta"><span>Koleksi Resmi DWP BMKG</span></div>';
 
-      content.innerHTML =
-        '<div class="sc-eyebrow">' + esc(s.badge || "Koleksi Resmi") + '</div>' +
-        '<' + headingTag + '>' + esc(s.title || (p ? p.nama : "Official Batik BMKG")) + '</' + headingTag + '>' +
-        '<p>' + esc(s.desc || (p ? p.deskripsi : "")) + '</p>' +
-        metaHtml;
-
-      const actions = document.createElement("div");
-      actions.className = "sc-actions";
-      const btn = document.createElement("button");
-      btn.type = "button"; btn.className = "sc-cta";
-      btn.textContent = s.cta || "Pesan Sekarang";
-      btn.onclick = () => {
-        if (p && (isUnlimited(p) || Number(p.stok) > 0)) {
-          tambahProduk(p.kode);
-          toast("Ditambahkan: " + p.nama, "good");
-          const tgt = document.getElementById("pesan");
-          if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else {
-          const tgt = document.getElementById("katalog");
-          if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      };
-      const link = document.createElement("a");
-      link.className = "sc-link"; link.href = "#katalog";
-      link.textContent = "Lihat semua produk";
-      actions.append(btn, link);
-      content.appendChild(actions);
-
-      const media = document.createElement("div");
-      media.className = "sc-media";
-      const customFotoId = String(s.foto_id || ("SL-" + (i + 1))).toUpperCase();
-      const customBannerUrl = BANNER_FOTOS[customFotoId] || "";
-      const finalImg = customBannerUrl || (p && p.gambar) || "";
-      if (finalImg) {
-        const im = document.createElement("img");
-        im.className = "sc-photo"; im.src = finalImg; im.alt = s.title || (p ? p.nama : "Banner");
-        media.appendChild(im);
-      } else {
-        media.innerHTML =
-          '<div class="sc-art">' +
-            '<img src="assets/logo.png" alt="Logo DWP BMKG">' +
-            '<div class="art-code">' + esc(p ? p.kode : "DWP BMKG") + '</div>' +
-            '<div class="art-org">Dharma Wanita Persatuan BMKG</div>' +
-          '</div>';
+      if (s.badge) {
+        const eb = document.createElement("div");
+        eb.className = "sc-eyebrow";
+        eb.textContent = s.badge;
+        content.appendChild(eb);
       }
 
-      el.append(content, media);
+      const titleText = s.title || (p ? p.nama : "");
+      if (titleText) {
+        const hEl = document.createElement(i === 0 ? "h1" : "h2");
+        hEl.textContent = titleText;
+        applyFontStyle(hEl, s.font_style || "bold");
+        content.appendChild(hEl);
+      }
+
+      const descText = s.desc || "";
+      if (descText) {
+        const pEl = document.createElement("p");
+        pEl.textContent = descText;
+        if (s.desc_style) applyFontStyle(pEl, s.desc_style);
+        content.appendChild(pEl);
+      }
+
+      if (p) {
+        const stockTxt = isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis");
+        const meta = document.createElement("div");
+        meta.className = "sc-meta";
+        meta.innerHTML = '<strong>' + rp(p.harga) + '</strong><span class="sc-stock-chip">' + stockTxt + '</span>';
+        content.appendChild(meta);
+      }
+
+      const ctaText = String(s.cta || "").trim();
+      if (ctaText) {
+        const actions = document.createElement("div");
+        actions.className = "sc-actions";
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "sc-cta";
+        btn.textContent = ctaText;
+        btn.onclick = () => {
+          if (p && (isUnlimited(p) || Number(p.stok) > 0)) {
+            tambahProduk(p.kode);
+            toast("Ditambahkan: " + p.nama, "good");
+            const tgt = document.getElementById("pesan");
+            if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+          } else {
+            const tgt = document.getElementById("katalog");
+            if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        };
+        actions.appendChild(btn);
+        if (p) {
+          const link = document.createElement("a");
+          link.className = "sc-link"; link.href = "#katalog";
+          link.textContent = "Lihat katalog";
+          actions.appendChild(link);
+        }
+        content.appendChild(actions);
+      }
+
+      el.appendChild(content);
       track.appendChild(el);
 
       const tab = document.createElement("button");
@@ -258,11 +318,13 @@
       tab.className = "sc-tab" + (i === scIdx ? " on" : "");
       tab.setAttribute("role", "tab");
       tab.innerHTML = '<span class="t-num">' + String(i + 1).padStart(2, "0") + '</span>' +
-        '<span class="t-lbl">' + esc(s.badge || s.title || ("Slide " + (i + 1))) + '</span>';
+        '<span class="t-lbl">' + esc(s.badge || s.title || ("Info " + (i + 1))) + '</span>';
       tab.onclick = () => goSlide(i);
       dots.appendChild(tab);
     });
 
+    const footer = box.querySelector(".sc-footer");
+    if (footer) footer.style.display = slides.length > 1 ? "flex" : "none";
     startSlideTimer();
   }
 
@@ -310,12 +372,12 @@
       if (Math.abs(dx) > 45) goSlide(dx < 0 ? scIdx + 1 : scIdx - 1);
     }, { passive: true });
 
-    // Baca override lokal dari browser jika admin baru uji coba slider
+    // Baca override lokal dari browser (termasuk array kosong [])
     try {
       const localRaw = localStorage.getItem(SLIDER_KEY);
-      if (localRaw) {
+      if (localRaw !== null && localRaw !== "") {
         const parsed = JSON.parse(localRaw);
-        if (Array.isArray(parsed) && parsed.length) HERO_SLIDES = parsed;
+        if (Array.isArray(parsed)) HERO_SLIDES = parsed;
       }
     } catch (e) {}
   }
@@ -979,11 +1041,17 @@
       if (out.bonus_kode) BONUS.kode = out.bonus_kode;
       if (out.bonus_min_qty) BONUS.minQty = Number(out.bonus_min_qty) || 10;
       if (out.bonus_qty !== undefined) BONUS.bonusQty = Number(out.bonus_qty) || 0;
-      if (out.slider_json) {
+      if (out.slider_json !== undefined && out.slider_json !== null && out.slider_json !== "") {
         try {
           const parsed = JSON.parse(out.slider_json);
-          if (Array.isArray(parsed) && parsed.length) HERO_SLIDES = parsed;
+          if (Array.isArray(parsed)) {
+            HERO_SLIDES = parsed;
+            try { localStorage.setItem(SLIDER_KEY, out.slider_json); } catch (err) {}
+          }
         } catch (err) {}
+      } else if (!localStorage.getItem(SLIDER_KEY) && Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length) {
+        // Hanya pakai default config.js jika belum pernah disimpan sama sekali di Sheet
+        HERO_SLIDES = C.HERO_SLIDES.map((s, i) => Object.assign({ foto_id: "SL-" + (i + 1) }, s));
       }
     } catch (e) { /* pakai fallback config.js */ }
 
@@ -1003,6 +1071,7 @@
       const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getBannerFotos" });
       if (out && out.fotos) {
         BANNER_FOTOS = Object.assign({}, out.fotos);
+        try { localStorage.setItem(BANNER_FOTO_CACHE_KEY, JSON.stringify(BANNER_FOTOS)); } catch (err) {}
         renderHeroSlider();
       }
     } catch (e) { /* abaikan bila backend belum diupdate */ }

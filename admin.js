@@ -971,20 +971,44 @@
 
   function defaultSlides() {
     const base = (Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length)
-      ? C.HERO_SLIDES.map((s, i) => Object.assign({ aktif: true, foto_id: "SL-" + (i + 1) }, s))
-      : [{ foto_id: "SL-1", badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }];
+      ? C.HERO_SLIDES.map((s, i) => Object.assign({
+          aktif: true,
+          foto_id: "SL-" + (i + 1),
+          font_style: "bold",
+          text_color: "#141918",
+          bg_color: ["#eaf4f9", "#e7f5ee", "#faf3e3", "#edf2f7"][i % 4],
+          overlay: "dark"
+        }, s))
+      : [];
     return base;
   }
 
   function loadLocalSlides() {
     try {
       const raw = localStorage.getItem(SLIDER_KEY);
-      if (raw) {
+      if (raw !== null && raw !== "") {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length) return arr;
+        // Penting: array kosong [] tetap dihormati (jangan balik ke default!)
+        if (Array.isArray(arr)) return arr;
       }
     } catch (e) {}
     return defaultSlides();
+  }
+
+  async function persistSlidesNow(statusMsg) {
+    const jsonStr = JSON.stringify(slidesState);
+    localStorage.setItem(SLIDER_KEY, jsonStr);
+    if (cekKonfigurasi()) return;
+    await api({ aksi: "saveSettings", pengaturan: { slider_json: jsonStr } });
+    if (statusMsg && $("slideMsg")) $("slideMsg").textContent = statusMsg;
+  }
+
+  function applySlideFont(el, styleKey) {
+    const k = String(styleKey || "bold").toLowerCase();
+    if (k === "regular") { el.style.fontWeight = "400"; el.style.fontStyle = "normal"; }
+    else if (k === "italic") { el.style.fontWeight = "500"; el.style.fontStyle = "italic"; }
+    else if (k === "bold-italic") { el.style.fontWeight = "800"; el.style.fontStyle = "italic"; }
+    else { el.style.fontWeight = "800"; el.style.fontStyle = "normal"; }
   }
 
   function renderSlidesEditor() {
@@ -994,30 +1018,68 @@
     const prodList = Array.isArray(C.PRODUK) ? C.PRODUK : [];
 
     if (!slidesState.length) {
-      box.innerHTML = '<div class="empty">Belum ada slide. Klik <b>+ Tambah Slide</b>.</div>';
+      box.innerHTML = '<div class="empty">Belum ada banner (halaman utama tidak menampilkan banner).<br>Klik <b>+ Tambah Slide</b> untuk membuat banner foto atau pengumuman.</div>';
       return;
     }
+
+    const defaultBgs = ["#eaf4f9", "#e7f5ee", "#faf3e3", "#edf2f7"];
+    const textSwatches = ["#141918", "#ffffff", "#1a5f7d", "#0e8c54", "#9f6a10", "#b91c1c"];
+    const bgSwatches = ["#eaf4f9", "#e7f5ee", "#faf3e3", "#fdeeee", "#1c2624"];
 
     slidesState.forEach((s, idx) => {
       const fotoId = ensureSlideId(s, idx).toUpperCase();
       const fotoSrc = bannerFotos[fotoId] || "";
+      const hasPhoto = !!fotoSrc;
+      if (!s.font_style) s.font_style = "bold";
+      if (!s.overlay) s.overlay = "dark";
+      if (!s.bg_color) s.bg_color = defaultBgs[idx % defaultBgs.length];
+      if (!s.text_color) s.text_color = hasPhoto && s.overlay === "dark" ? "#ffffff" : "#141918";
 
       const item = document.createElement("div");
       item.className = "sl-item";
 
-      // KIRI: upload & pratinjau foto banner
+      // KIRI: LIVE PREVIEW FULL-CARD + upload/hapus foto banner
       const media = document.createElement("div");
       media.className = "sl-media";
 
       const thumb = document.createElement("div");
       thumb.className = "sl-thumb";
-      if (fotoSrc) {
-        const im = document.createElement("img");
-        im.src = fotoSrc; im.alt = s.title || ("Slide " + (idx + 1));
-        thumb.appendChild(im);
+      thumb.style.background = s.bg_color;
+      thumb.style.color = s.text_color;
+
+      const pvBg = document.createElement("img");
+      pvBg.className = "sl-bg";
+      const pvOv = document.createElement("div");
+      pvOv.className = "sl-ov ov-" + (hasPhoto ? s.overlay : "none");
+      const pvTxt = document.createElement("div");
+      pvTxt.className = "sl-pv-txt";
+      const pvBadge = document.createElement("div");
+      pvBadge.className = "sl-pv-badge";
+      const pvTitle = document.createElement("div");
+      pvTitle.className = "sl-pv-title";
+      const pvDesc = document.createElement("div");
+      pvDesc.className = "sl-pv-desc";
+      pvTxt.append(pvBadge, pvTitle, pvDesc);
+
+      if (hasPhoto) {
+        pvBg.src = fotoSrc;
+        pvBg.alt = s.title || ("Slide " + (idx + 1));
+        thumb.append(pvBg, pvOv, pvTxt);
       } else {
-        thumb.textContent = "Belum ada foto banner";
+        thumb.append(pvTxt);
       }
+
+      function refreshPreview() {
+        thumb.style.background = s.bg_color || "#eaf4f9";
+        thumb.style.color = s.text_color || "#141918";
+        pvOv.className = "sl-ov ov-" + (hasPhoto ? (s.overlay || "dark") : "none");
+        pvBadge.textContent = s.badge || "";
+        pvBadge.style.display = s.badge ? "inline-block" : "none";
+        pvTitle.textContent = s.title || (hasPhoto ? "Judul di atas foto" : "Judul Pengumuman");
+        applySlideFont(pvTitle, s.font_style);
+        pvDesc.textContent = s.desc || (hasPhoto ? "" : "Tanpa gambar — mode pengumuman");
+      }
+      refreshPreview();
 
       const fileInp = document.createElement("input");
       fileInp.type = "file"; fileInp.accept = "image/*";
@@ -1032,7 +1094,7 @@
 
       const btnRmImg = document.createElement("button");
       btnRmImg.type = "button"; btnRmImg.className = "btn btn-err btn-sm";
-      btnRmImg.textContent = "Hapus";
+      btnRmImg.textContent = "Hapus Foto";
       btnRmImg.style.display = fotoSrc ? "" : "none";
 
       fileInp.onchange = async () => {
@@ -1042,6 +1104,11 @@
         btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span>';
         try {
           const imgData = await kompresBanner(f);
+          // saat upload foto pertama kali, default teks putih + overlay gelap agar langsung kontras
+          if (!s.text_color || s.text_color === "#141918") {
+            s.text_color = "#ffffff";
+            s.overlay = "dark";
+          }
           if (!cekKonfigurasi()) {
             const out = await api({
               aksi: "saveBannerFoto",
@@ -1051,14 +1118,12 @@
               chunks: imgData.chunks
             });
             bannerFotos[fotoId] = out.data_url || imgData.data_url;
-            // simpan juga daftar slide agar foto_id tercatat di Sheet
-            await api({ aksi: "saveSettings", pengaturan: { slider_json: JSON.stringify(slidesState) } }).catch(() => {});
-            localStorage.setItem(SLIDER_KEY, JSON.stringify(slidesState));
+            await persistSlidesNow("✓ Foto banner & pengaturan tersimpan di Google Sheet.");
             toast("Foto banner tersimpan di Google Sheet ✓", "good");
           } else {
             bannerFotos[fotoId] = imgData.data_url;
             localStorage.setItem(SLIDER_KEY, JSON.stringify(slidesState));
-            toast("Foto banner tersimpan lokal (hubungkan URL /exec agar tampil online)", "good");
+            toast("Foto banner tersimpan lokal", "good");
           }
           saveBannerFotoCache();
           renderSlidesEditor();
@@ -1078,6 +1143,8 @@
           }
           delete bannerFotos[fotoId];
           saveBannerFotoCache();
+          if (s.text_color === "#ffffff" && s.bg_color !== "#1c2624") s.text_color = "#141918";
+          await persistSlidesNow("✓ Foto banner dihapus (sekarang mode pengumuman).");
           renderSlidesEditor();
           toast("Foto banner dihapus", "good");
         } catch (e) {
@@ -1087,9 +1154,15 @@
       };
 
       mActs.append(btnUp, btnRmImg);
-      media.append(thumb, fileInp, mActs);
+      const modeHint = document.createElement("div");
+      modeHint.className = "hint";
+      modeHint.style.marginTop = "0";
+      modeHint.textContent = hasPhoto
+        ? "Mode: Foto full card (tulisan tampil di atas gambar)."
+        : "Mode: Pengumuman tanpa gambar (latar warna).";
+      media.append(thumb, fileInp, mActs, modeHint);
 
-      // KANAN: form ringkas
+      // KANAN: form ringkas + font & warna
       const form = document.createElement("div");
       form.className = "sl-form";
 
@@ -1106,29 +1179,54 @@
       const bUp = document.createElement("button");
       bUp.type = "button"; bUp.className = "btn btn-ghost btn-sm"; bUp.textContent = "↑";
       bUp.disabled = idx === 0;
-      bUp.onclick = () => { const t = slidesState[idx - 1]; slidesState[idx - 1] = slidesState[idx]; slidesState[idx] = t; renderSlidesEditor(); };
+      bUp.onclick = async () => {
+        const t = slidesState[idx - 1]; slidesState[idx - 1] = slidesState[idx]; slidesState[idx] = t;
+        renderSlidesEditor();
+        await persistSlidesNow("✓ Urutan slide diperbarui.").catch(() => {});
+      };
 
       const bDn = document.createElement("button");
       bDn.type = "button"; bDn.className = "btn btn-ghost btn-sm"; bDn.textContent = "↓";
       bDn.disabled = idx === slidesState.length - 1;
-      bDn.onclick = () => { const t = slidesState[idx + 1]; slidesState[idx + 1] = slidesState[idx]; slidesState[idx] = t; renderSlidesEditor(); };
+      bDn.onclick = async () => {
+        const t = slidesState[idx + 1]; slidesState[idx + 1] = slidesState[idx]; slidesState[idx] = t;
+        renderSlidesEditor();
+        await persistSlidesNow("✓ Urutan slide diperbarui.").catch(() => {});
+      };
 
       const bTog = document.createElement("button");
       bTog.type = "button"; bTog.className = "btn btn-ghost btn-sm";
       bTog.textContent = s.aktif !== false ? "Nonaktifkan" : "Aktifkan";
-      bTog.onclick = () => { s.aktif = (s.aktif === false); renderSlidesEditor(); };
+      bTog.onclick = async () => {
+        s.aktif = (s.aktif === false);
+        renderSlidesEditor();
+        await persistSlidesNow("✓ Status slide diperbarui.").catch(() => {});
+      };
 
       const bDel = document.createElement("button");
       bDel.type = "button"; bDel.className = "btn btn-err btn-sm"; bDel.textContent = "Hapus Slide";
       bDel.onclick = async () => {
-        if (!confirm("Hapus Slide " + (idx + 1) + "?")) return;
-        if (!cekKonfigurasi() && bannerFotos[fotoId]) {
-          api({ aksi: "saveBannerFoto", ref_id: fotoId, hapus_foto: true }).catch(() => {});
+        if (!confirm("Hapus Slide " + (idx + 1) + " secara permanen?")) return;
+        bDel.disabled = true;
+        bDel.textContent = "Menghapus…";
+        try {
+          // 1. Hapus foto banner jika ada di Sheet
+          if (!cekKonfigurasi() && bannerFotos[fotoId]) {
+            await api({ aksi: "saveBannerFoto", ref_id: fotoId, hapus_foto: true }).catch(() => {});
+          }
+          delete bannerFotos[fotoId];
+          saveBannerFotoCache();
+
+          // 2. Hapus dari array & LANGSUNG simpan ke localStorage + Google Sheet!
+          slidesState.splice(idx, 1);
+          await persistSlidesNow("✓ Slide berhasil dihapus dari Google Sheet (tidak akan muncul lagi saat refresh).");
+          renderSlidesEditor();
+          toast("Slide dihapus permanen ✓", "good");
+        } catch (e) {
+          toast(e.message || "Gagal menghapus slide dari Google Sheet", "bad");
+          bDel.disabled = false;
+          bDel.textContent = "Hapus Slide";
         }
-        delete bannerFotos[fotoId];
-        saveBannerFotoCache();
-        slidesState.splice(idx, 1);
-        renderSlidesEditor();
       };
 
       tools.append(bUp, bDn, bTog, bDel);
@@ -1137,18 +1235,18 @@
       const row1 = document.createElement("div");
       row1.className = "sl-row";
       const inpBadge = document.createElement("input");
-      inpBadge.value = s.badge || ""; inpBadge.placeholder = "Label (mis. Promo / Best Seller)";
-      inpBadge.oninput = () => { s.badge = inpBadge.value; };
+      inpBadge.type = "text"; inpBadge.value = s.badge || ""; inpBadge.placeholder = "Label (mis. Pengumuman / Promo)";
+      inpBadge.oninput = () => { s.badge = inpBadge.value; refreshPreview(); };
       const inpTitle = document.createElement("input");
-      inpTitle.value = s.title || ""; inpTitle.placeholder = "Judul slide";
-      inpTitle.oninput = () => { s.title = inpTitle.value; };
+      inpTitle.type = "text"; inpTitle.value = s.title || ""; inpTitle.placeholder = "Judul banner / pengumuman";
+      inpTitle.oninput = () => { s.title = inpTitle.value; refreshPreview(); };
       row1.append(inpBadge, inpTitle);
 
       const row2 = document.createElement("div");
       row2.className = "sl-row";
       const sel = document.createElement("select");
       const o0 = document.createElement("option");
-      o0.value = ""; o0.textContent = "Produk terkait (opsional)";
+      o0.value = ""; o0.textContent = "Tanpa produk (Pengumuman umum)";
       sel.appendChild(o0);
       prodList.forEach((p) => {
         const o = document.createElement("option");
@@ -1159,15 +1257,92 @@
       sel.onchange = () => { s.kode = sel.value; };
 
       const inpCta = document.createElement("input");
-      inpCta.value = s.cta || ""; inpCta.placeholder = "Teks tombol (mis. Pesan Sekarang)";
+      inpCta.type = "text"; inpCta.value = s.cta || ""; inpCta.placeholder = "Teks tombol (kosongkan jika tanpa tombol)";
       inpCta.oninput = () => { s.cta = inpCta.value; };
       row2.append(sel, inpCta);
 
       const inpDesc = document.createElement("input");
-      inpDesc.value = s.desc || ""; inpDesc.placeholder = "Deskripsi singkat (1 kalimat)";
-      inpDesc.oninput = () => { s.desc = inpDesc.value; };
+      inpDesc.type = "text"; inpDesc.value = s.desc || "";
+      inpDesc.placeholder = "Deskripsi singkat (mis. Persediaan kain batik habis, tersedia kembali tgl 15 Jan)";
+      inpDesc.oninput = () => { s.desc = inpDesc.value; refreshPreview(); };
 
-      form.append(head, row1, row2, inpDesc);
+      // Baris gaya font, warna teks, warna latar & overlay foto
+      const styleRow = document.createElement("div");
+      styleRow.className = "sl-style-row";
+
+      // Font style select
+      const fWrap = document.createElement("div");
+      fWrap.innerHTML = '<span class="sl-mini-lbl">Gaya Font Judul</span>';
+      const fSel = document.createElement("select");
+      [["bold", "Bold (Tebal)"], ["regular", "Regular (Normal)"], ["italic", "Italic (Miring)"], ["bold-italic", "Bold Italic"]].forEach(([v, l]) => {
+        const o = document.createElement("option"); o.value = v; o.textContent = l; fSel.appendChild(o);
+      });
+      fSel.value = s.font_style || "bold";
+      fSel.onchange = () => { s.font_style = fSel.value; refreshPreview(); };
+      fWrap.appendChild(fSel);
+
+      // Text color picker + swatches
+      const tcWrap = document.createElement("div");
+      tcWrap.innerHTML = '<span class="sl-mini-lbl">Warna Teks</span>';
+      const tcBox = document.createElement("div");
+      tcBox.className = "sl-color-wrap";
+      const tcInp = document.createElement("input");
+      tcInp.type = "color"; tcInp.value = /^#[0-9a-fA-F]{6}$/.test(s.text_color) ? s.text_color : "#141918";
+      const tcSw = document.createElement("div");
+      tcSw.className = "sl-swatches";
+      textSwatches.forEach((col) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "sl-sw"; b.style.background = col; b.title = col;
+        b.onclick = () => { s.text_color = col; tcInp.value = col; refreshPreview(); };
+        tcSw.appendChild(b);
+      });
+      tcInp.oninput = () => { s.text_color = tcInp.value; refreshPreview(); };
+      tcBox.append(tcInp, tcSw);
+      tcWrap.appendChild(tcBox);
+
+      // Background color picker + swatches (for no-photo announcement slides)
+      const bgWrap = document.createElement("div");
+      bgWrap.innerHTML = '<span class="sl-mini-lbl">Warna Latar</span>';
+      const bgBox = document.createElement("div");
+      bgBox.className = "sl-color-wrap";
+      const bgInp = document.createElement("input");
+      bgInp.type = "color"; bgInp.value = /^#[0-9a-fA-F]{6}$/.test(s.bg_color) ? s.bg_color : "#eaf4f9";
+      const bgSw = document.createElement("div");
+      bgSw.className = "sl-swatches";
+      bgSwatches.forEach((col) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "sl-sw"; b.style.background = col; b.title = col;
+        b.onclick = () => {
+          s.bg_color = col; bgInp.value = col;
+          if (!hasPhoto && col === "#1c2624") { s.text_color = "#ffffff"; tcInp.value = "#ffffff"; }
+          else if (!hasPhoto && s.text_color === "#ffffff") { s.text_color = "#141918"; tcInp.value = "#141918"; }
+          refreshPreview();
+        };
+        bgSw.appendChild(b);
+      });
+      bgInp.oninput = () => { s.bg_color = bgInp.value; refreshPreview(); };
+      bgBox.append(bgInp, bgSw);
+      bgWrap.appendChild(bgBox);
+
+      // Overlay select (when photo is used)
+      const ovWrap = document.createElement("div");
+      ovWrap.innerHTML = '<span class="sl-mini-lbl">Overlay Foto</span>';
+      const ovSel = document.createElement("select");
+      [["dark", "Gelap (teks terang)"], ["light", "Terang (teks gelap)"], ["none", "Tanpa overlay"]].forEach(([v, l]) => {
+        const o = document.createElement("option"); o.value = v; o.textContent = l; ovSel.appendChild(o);
+      });
+      ovSel.value = s.overlay || "dark";
+      ovSel.onchange = () => {
+        s.overlay = ovSel.value;
+        if (s.overlay === "dark") { s.text_color = "#ffffff"; tcInp.value = "#ffffff"; }
+        else if (s.overlay === "light") { s.text_color = "#141918"; tcInp.value = "#141918"; }
+        refreshPreview();
+      };
+      ovWrap.appendChild(ovSel);
+
+      styleRow.append(fWrap, tcWrap, bgWrap, ovWrap);
+
+      form.append(head, row1, row2, inpDesc, styleRow);
       item.append(media, form);
       box.appendChild(item);
     });
@@ -1183,9 +1358,10 @@
           api({ aksi: "getSettingsAdmin" }),
           api({ aksi: "getBannerFotos" }).catch(() => ({ fotos: {} }))
         ]);
-        if (setOut.slider_json) {
+        if (setOut.slider_json !== undefined && setOut.slider_json !== null && setOut.slider_json !== "") {
           const parsed = JSON.parse(setOut.slider_json);
-          if (Array.isArray(parsed) && parsed.length) {
+          // Penting: hormati [] (semua slide dihapus!)
+          if (Array.isArray(parsed)) {
             slidesState = parsed;
             localStorage.setItem(SLIDER_KEY, setOut.slider_json);
           }
@@ -1194,24 +1370,28 @@
           bannerFotos = Object.assign({}, fotoOut.fotos);
           saveBannerFotoCache();
         }
-        $("slideMsg").textContent = "Upload foto banner langsung tersimpan di Google Sheet. Klik 'Simpan Slider' setelah ubah teks.";
+        $("slideMsg").textContent = "Upload foto banner langsung tampil full card dengan teks di atasnya. Tanpa foto = mode Pengumuman. Klik 'Simpan Slider' setelah mengedit teks/font/warna.";
       } catch (e) {
         $("slideMsg").textContent = "Menampilkan data lokal (" + (e.message || e) + ").";
       }
       renderSlidesEditor();
     } else {
-      $("slideMsg").textContent = "Mode lokal — hubungkan URL /exec di Pengaturan agar foto & teks tampil untuk semua pembeli.";
+      $("slideMsg").textContent = "Mode lokal — hubungkan URL /exec di Pengaturan agar tampil untuk semua pembeli.";
     }
   }
 
   if ($("btnAddSlide")) $("btnAddSlide").onclick = () => {
     slidesState.push({
       foto_id: "SL-" + Date.now().toString(36).toUpperCase(),
-      badge: "Koleksi Pilihan",
+      badge: "Pengumuman",
       title: "",
       desc: "",
       kode: "",
-      cta: "Pesan Sekarang",
+      cta: "",
+      font_style: "bold",
+      text_color: "#141918",
+      bg_color: "#eaf4f9",
+      overlay: "dark",
       aktif: true
     });
     renderSlidesEditor();
