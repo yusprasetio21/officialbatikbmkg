@@ -225,6 +225,27 @@
   .dashgrid{display:grid;grid-template-columns:1.08fr .92fr;gap:16px;margin-bottom:16px}
   @media(max-width:1020px){.dashgrid{grid-template-columns:1fr}}
 
+  /* ---------- STOK & RIWAYAT STOK MASUK ---------- */
+  .stok-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+  @media(max-width:960px){.stok-grid{grid-template-columns:1fr}}
+  .stok-subhead{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:10px}
+  .stok-mini-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .stok-mini-tbl th{padding:8px 10px;background:#f4f6f4;font-size:10.5px;color:var(--mut);text-align:left}
+  .stok-mini-tbl td{padding:9px 10px;border-bottom:1px solid var(--line-soft)}
+  .stok-mini-tbl tbody tr:last-child td{border-bottom:0}
+  .riw-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto}
+  .riw-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:#f6f8f6;border-radius:14px;padding:10px 13px;font-size:12.5px;
+  }
+  .riw-item .riw-left{min-width:0}
+  .riw-item .riw-title{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .riw-item .riw-meta{font-size:11px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
+  .riw-qty{font-family:var(--font-head);font-size:12px;font-weight:700;padding:4px 10px;border-radius:var(--r-pill);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .riw-qty.masuk{background:var(--emerald-soft);color:var(--emerald)}
+  .riw-qty.koreksi{background:var(--brand-soft);color:var(--brand-d)}
+  .riw-qty.unlim{background:var(--warn-soft);color:var(--warn)}
+
   /* Capsule chart bars (clickable drill-down!) */
   .hrow{
     display:grid;grid-template-columns:182px 1fr 78px 16px;gap:12px;align-items:center;
@@ -558,6 +579,34 @@
         </div>
       </div>
 
+      <!-- RINGKASAN STOK & RIWAYAT STOK MASUK -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <div>
+            <h2>Stok Produk &amp; Riwayat Stok Masuk</h2>
+            <div class="hint" style="margin-top:2px">Pantau sisa stok fisik &amp; catatan penambahan stok (tanggal, jumlah &amp; produk)</div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnQuickAddStok" type="button">+ Tambah Stok</button>
+        </div>
+        <div class="stok-grid">
+          <div>
+            <div class="stok-subhead">Sisa Stok Saat Ini</div>
+            <div class="tbl-wrap" style="max-height:280px">
+              <table class="stok-mini-tbl">
+                <thead><tr><th>Produk</th><th style="text-align:center">Masuk</th><th style="text-align:center">Keluar</th><th style="text-align:right">Sisa</th></tr></thead>
+                <tbody id="stokDashBody"><tr><td colspan="4" class="mut" style="text-align:center;padding:18px">Memuat data stok…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="stok-subhead">Riwayat Penambahan / Koreksi Stok</div>
+            <div class="riw-list" id="stokRiwayatList">
+              <div class="mut" style="text-align:center;padding:18px">Memuat riwayat…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="card" id="ordersCard" style="margin-top:16px">
         <div class="card-head">
           <h2>Daftar Pesanan</h2>
@@ -758,6 +807,47 @@
       <button class="btn btn-err btn-sm" id="btnCancel" type="button">Batalkan</button>
     </div>
     <p class="hint" style="margin-top:10px">Status otomatis disinkronkan ke tab <b>Pesanan</b> &amp; <b>TransaksiDetail</b> (jika dibatalkan, stok otomatis kembali).</p>
+  </div>
+</div>
+
+<!-- MODAL EDIT / TAMBAH STOK -->
+<div class="modal" id="stokModal">
+  <div class="box" style="max-width:460px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h1 id="skTitle" style="font-size:17px">Kelola Stok Produk</h1>
+      <button class="btn btn-ghost btn-sm" id="skClose" type="button">✕</button>
+    </div>
+
+    <label class="field-lbl" for="skProduk">Produk</label>
+    <select id="skProduk" style="width:100%"></select>
+
+    <label class="field-lbl" for="skMode">Aksi</label>
+    <select id="skMode" style="width:100%">
+      <option value="tambah">+ Tambah Stok Masuk (restock baru)</option>
+      <option value="set_awal">Ubah / Koreksi Stok Awal</option>
+      <option value="unlimited">Jadikan Tak Terbatas</option>
+    </select>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="skQtyRow">
+      <div>
+        <label class="field-lbl" for="skJumlah">Jumlah (pcs)</label>
+        <input id="skJumlah" type="number" min="0" placeholder="mis. 50" style="width:100%" class="num">
+      </div>
+      <div>
+        <label class="field-lbl" for="skTanggal">Tanggal</label>
+        <input id="skTanggal" type="date" style="width:100%">
+      </div>
+    </div>
+
+    <label class="field-lbl" for="skKet">Keterangan (opsional)</label>
+    <input id="skKet" placeholder="mis. Restock dari konveksi / produksi baru" style="width:100%">
+
+    <div class="hint" id="skInfo" style="margin-top:8px"></div>
+
+    <div class="row-actions" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn btn-ghost btn-sm" id="skCancel" type="button">Batal</button>
+      <button class="btn btn-primary btn-sm" id="skSave" type="button">Simpan Stok</button>
+    </div>
   </div>
 </div>
 

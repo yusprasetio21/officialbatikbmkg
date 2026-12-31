@@ -31,6 +31,7 @@ var SHEET_DETAIL     = "TransaksiDetail";
 var SHEET_PRODUK     = "ProdukStok";
 var SHEET_PENGATURAN = "Pengaturan";
 var SHEET_BUKTI      = "BuktiBayar";
+var SHEET_RIWAYAT    = "RiwayatStok";
 
 var CHUNK_SIZE = 45000;   // aman di bawah batas 50.000 karakter/sel Google Sheets
 var MAX_CHUNKS = 4;       // hingga ~180.000 karakter base64 (~130 KB JPEG tajam)
@@ -71,6 +72,11 @@ var HEADERS_BUKTI = [
   "Ref ID", "Waktu", "Tipe", "Nama File", "Thumb", "Chunk1", "Chunk2", "Chunk3", "Chunk4"
 ];
 
+/* Header RiwayatStok (6 kolom: A–F) */
+var HEADERS_RIWAYAT = [
+  "Tanggal", "Kode Produk", "Nama Produk", "Jenis", "Jumlah", "Keterangan"
+];
+
 var ADMIN_ACTIONS = {
   list: true,
   update: true,
@@ -78,6 +84,8 @@ var ADMIN_ACTIONS = {
   saveProdukFoto: true,
   deleteProduk: true,
   saveBannerFoto: true,
+  updateStok: true,
+  getRiwayatStok: true,
   getBukti: true,
   addManualOrder: true
 };
@@ -124,6 +132,8 @@ function doPost(e) {
     if (aksi === "saveProdukFoto") return aksiSaveProdukFoto_(data);
     if (aksi === "deleteProduk")   return aksiDeleteProduk_(data);
     if (aksi === "saveBannerFoto") return aksiSaveBannerFoto_(data);
+    if (aksi === "updateStok")     return aksiUpdateStok_(data);
+    if (aksi === "getRiwayatStok") return aksiGetRiwayatStok_();
 
     return json_({ ok: false, error: "Aksi tidak dikenal: " + aksi });
   } catch (err) {
@@ -412,6 +422,121 @@ function aksiSaveBannerFoto_(data) {
   simpanBuktiKeSheet_(refId, "banner", String(data.nama_file || "banner.jpg"), thumb, chunks);
   var full = chunks.length ? chunks.join("") : thumb;
   return json_({ ok: true, ref_id: refId, data_url: full });
+}
+
+/* =========================================================
+   STOK & RIWAYAT PENAMBAHAN STOK (TAB RiwayatStok)
+   ========================================================= */
+function catatRiwayatStok_(tanggalStr, kode, nama, jenis, jumlah, ket) {
+  var sh = getSheet_(SHEET_RIWAYAT, HEADERS_RIWAYAT);
+  var tglVal = new Date();
+  if (tanggalStr && /^\d{4}-\d{2}-\d{2}$/.test(String(tanggalStr))) {
+    var parts = String(tanggalStr).split("-");
+    tglVal = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  var nr = barisTerakhir_(sh, 1) + 1;
+  sh.getRange(nr, 1, 1, HEADERS_RIWAYAT.length).setValues([[
+    tglVal,
+    String(kode || "").trim(),
+    String(nama || kode || "").trim(),
+    String(jenis || "Masuk"),
+    Number(jumlah) || 0,
+    String(ket || "").trim()
+  ]]);
+  sh.getRange(nr, 1).setNumberFormat("dd-mmm-yy");
+  formatBaris_(sh, nr);
+}
+
+function aksiGetRiwayatStok_() {
+  var stokList = bacaProdukList_(false).map(function (p) {
+    return {
+      kode: p.kode,
+      nama: p.nama,
+      harga: p.harga,
+      stok_awal: p.stok_awal,
+      stok_masuk: p.stok_masuk,
+      terjual: p.terjual,
+      bonus: p.bonus,
+      stok: p.stok
+    };
+  });
+
+  var riwayat = [];
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_RIWAYAT);
+  if (sh) {
+    var last = barisTerakhir_(sh, 1);
+    if (last >= 2) {
+      var vals = sh.getRange(2, 1, last - 1, HEADERS_RIWAYAT.length).getValues();
+      for (var i = 0; i < vals.length; i++) {
+        var kode = String(vals[i][1] || "").trim();
+        if (!kode) continue;
+        riwayat.push({
+          tanggal: fmtTanggal_(vals[i][0]),
+          kode: kode,
+          nama: String(vals[i][2] || kode),
+          jenis: String(vals[i][3] || "Masuk"),
+          jumlah: Number(vals[i][4]) || 0,
+          ket: String(vals[i][5] || "")
+        });
+      }
+      riwayat.reverse(); // terbaru di atas
+    }
+  }
+  return json_({ ok: true, stok: stokList, riwayat: riwayat });
+}
+
+function aksiUpdateStok_(data) {
+  var kode = String(data.kode || "").trim();
+  var mode = String(data.mode || "tambah").trim().toLowerCase();
+  var jumlah = Number(data.jumlah);
+  var ket = String(data.ket || "").trim();
+  var tanggal = String(data.tanggal || "").trim();
+
+  if (!kode) return json_({ ok: false, error: "Kode produk kosong." });
+
+  var sh = getSheet_(SHEET_PRODUK, HEADERS_PRODUK);
+  var last = barisTerakhir_(sh, 1);
+  if (last < 2) return json_({ ok: false, error: "Produk tidak ditemukan." });
+
+  var kol = sh.getRange(2, 1, last - 1, 5).getValues();
+  var r = 0, nama = kode, stokAwalLama = "", stokMasukLama = 0;
+  for (var i = 0; i < kol.length; i++) {
+    if (String(kol[i][0] || "").trim().toLowerCase() === kode.toLowerCase()) {
+      r = i + 2;
+      nama = String(kol[i][1] || kode);
+      stokAwalLama = kol[i][3];
+      stokMasukLama = Number(kol[i][4]) || 0;
+      break;
+    }
+  }
+  if (!r) return json_({ ok: false, error: "Produk tidak ditemukan: " + kode });
+
+  if (mode === "tambah") {
+    if (isNaN(jumlah) || jumlah <= 0) return json_({ ok: false, error: "Jumlah penambahan stok harus lebih dari 0." });
+    // Jika produk sebelumnya tak terbatas (Stok Awal kosong), set Stok Awal = 0 agar perhitungan jalan rapi
+    if (stokAwalLama === "" || stokAwalLama === null || stokAwalLama === undefined) {
+      sh.getRange(r, 4).setValue(0);
+    }
+    var masukBaru = stokMasukLama + jumlah;
+    sh.getRange(r, 5).setValue(masukBaru);
+    catatRiwayatStok_(tanggal, kode, nama, "Masuk", jumlah, ket || "Penambahan stok");
+    return json_({ ok: true, kode: kode, mode: mode, stok_masuk: masukBaru });
+  }
+
+  if (mode === "set_awal") {
+    if (isNaN(jumlah) || jumlah < 0) return json_({ ok: false, error: "Stok awal tidak valid." });
+    sh.getRange(r, 4).setValue(jumlah);
+    catatRiwayatStok_(tanggal, kode, nama, "Koreksi Awal", jumlah, ket || "Koreksi stok awal");
+    return json_({ ok: true, kode: kode, mode: mode, stok_awal: jumlah });
+  }
+
+  if (mode === "unlimited") {
+    sh.getRange(r, 4).clearContent();
+    catatRiwayatStok_(tanggal, kode, nama, "Tak Terbatas", 0, ket || "Ubah ke stok tak terbatas");
+    return json_({ ok: true, kode: kode, mode: mode });
+  }
+
+  return json_({ ok: false, error: "Mode update stok tidak dikenal: " + mode });
 }
 
 /* =========================================================

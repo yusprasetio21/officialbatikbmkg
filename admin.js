@@ -856,6 +856,12 @@
       }
     };
 
+    const btnEditStok = document.createElement("button");
+    btnEditStok.type = "button"; btnEditStok.className = "btn btn-warn btn-sm";
+    btnEditStok.textContent = "Edit Stok";
+    btnEditStok.title = "Tambah stok masuk atau koreksi stok awal";
+    btnEditStok.onclick = () => bukaStokModal(p.kode);
+
     const btnDelProd = document.createElement("button");
     btnDelProd.type = "button"; btnDelProd.className = "btn btn-err btn-sm";
     btnDelProd.textContent = "Hapus Produk";
@@ -873,7 +879,7 @@
       }
     };
 
-    foot.append(input, btnUp, btnTipe, btnDel, btnDelProd);
+    foot.append(input, btnUp, btnEditStok, btnTipe, btnDel, btnDelProd);
     card.append(media, body, foot);
     grid.appendChild(card);
   }
@@ -888,6 +894,7 @@
     try {
       const out = await api({ aksi: "getProduk" });
       produk = out.produk || [];
+      stokCache = produk.slice();
       setConnStatus(true, "Terhubung");
     } catch (e) {
       $("fotoMsg").textContent = "Gagal memuat dari Google Sheet (" + (e.message || e) + "). Menampilkan fallback config.js.";
@@ -1446,6 +1453,147 @@
   };
   $("btnReloadSet").onclick = muatPengaturan;
 
+  /* ---------- STOK DASHBOARD, RIWAYAT & MODAL EDIT STOK ---------- */
+  let stokCache = [];
+  let riwayatStokCache = [];
+
+  function todayIso() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+
+  function renderStokDashboard() {
+    const tb = $("stokDashBody");
+    const rl = $("stokRiwayatList");
+    if (tb) {
+      if (!stokCache.length) {
+        tb.innerHTML = '<tr><td colspan="4" class="mut" style="text-align:center;padding:18px">Belum ada data stok.</td></tr>';
+      } else {
+        tb.innerHTML = stokCache.map((p) => {
+          const isUnlim = p.stok === null || p.stok === undefined || p.stok === "";
+          const keluar = (Number(p.terjual) || 0) + (Number(p.bonus) || 0);
+          const masuk = Number(p.stok_masuk) || 0;
+          const sisaBadge = isUnlim
+            ? '<span class="pill-badge" style="background:var(--brand-soft);color:var(--brand-d)">Tak terbatas</span>'
+            : (Number(p.stok) <= 0
+                ? '<span class="pill-badge off">Habis</span>'
+                : (Number(p.stok) <= 20
+                    ? '<span class="pill-badge" style="background:var(--warn-soft);color:var(--warn)">' + p.stok + ' pcs</span>'
+                    : '<span class="pill-badge ok">' + p.stok + ' pcs</span>'));
+          return '<tr>' +
+            '<td><div style="font-weight:600;color:var(--ink)">' + esc(p.nama || p.kode) + '</div>' +
+            '<div class="mut mono" style="font-size:10.5px">' + esc(p.kode) + (isUnlim ? '' : ' · awal ' + (p.stok_awal ?? 0)) + '</div></td>' +
+            '<td style="text-align:center">' + (masuk > 0 ? '<b style="color:var(--emerald)">+' + masuk + '</b>' : '<span class="mut">0</span>') + '</td>' +
+            '<td style="text-align:center">' + keluar + (p.bonus ? '<div class="mut" style="font-size:10px">bns ' + p.bonus + '</div>' : '') + '</td>' +
+            '<td style="text-align:right">' + sisaBadge + '</td>' +
+          '</tr>';
+        }).join("");
+      }
+    }
+
+    if (rl) {
+      if (!riwayatStokCache.length) {
+        rl.innerHTML = '<div class="mut" style="text-align:center;padding:22px;background:#f6f8f6;border-radius:14px">Belum ada riwayat penambahan stok.<br>Klik <b>+ Tambah Stok</b> untuk mencatat stok masuk baru.</div>';
+      } else {
+        rl.innerHTML = riwayatStokCache.slice(0, 30).map((it) => {
+          const j = String(it.jenis || "Masuk").toLowerCase();
+          const cls = j.indexOf("masuk") >= 0 ? "masuk" : (j.indexOf("terbatas") >= 0 ? "unlim" : "koreksi");
+          const qtyTxt = cls === "masuk" ? ("+" + it.jumlah + " pcs") : (cls === "unlim" ? "Tak terbatas" : ("Awal = " + it.jumlah));
+          return '<div class="riw-item">' +
+            '<div class="riw-left">' +
+              '<div class="riw-title">' + esc(it.nama || it.kode) + '</div>' +
+              '<div class="riw-meta">' + esc(it.tanggal || "-") + (it.ket ? ' · ' + esc(it.ket) : '') + '</div>' +
+            '</div>' +
+            '<span class="riw-qty ' + cls + '">' + qtyTxt + '</span>' +
+          '</div>';
+        }).join("");
+      }
+    }
+  }
+
+  async function muatStokDanRiwayat() {
+    if (cekKonfigurasi()) return;
+    try {
+      const out = await api({ aksi: "getRiwayatStok" });
+      stokCache = out.stok || [];
+      riwayatStokCache = out.riwayat || [];
+      renderStokDashboard();
+    } catch (e) {
+      if ($("stokDashBody")) {
+        $("stokDashBody").innerHTML = '<tr><td colspan="4" class="mut" style="text-align:center;padding:16px">Update <b>Code.gs</b> ke versi terbaru untuk menampilkan riwayat stok.</td></tr>';
+      }
+      if ($("stokRiwayatList")) {
+        $("stokRiwayatList").innerHTML = '<div class="mut" style="text-align:center;padding:16px;font-size:12px">' + esc(e.message || e) + '</div>';
+      }
+    }
+  }
+
+  function updateSkInfo() {
+    const sel = $("skProduk"), mode = $("skMode"), info = $("skInfo"), qtyRow = $("skQtyRow");
+    if (!sel || !mode) return;
+    const isUnlimMode = mode.value === "unlimited";
+    if (qtyRow) qtyRow.style.display = isUnlimMode ? "none" : "grid";
+    const p = stokCache.find((x) => x.kode === sel.value);
+    if (!p || !info) return;
+    const unlim = p.stok === null || p.stok === undefined || p.stok === "";
+    info.innerHTML = unlim
+      ? "Saat ini: <b>Stok tak terbatas</b> (terjual " + (p.terjual || 0) + " pcs)."
+      : "Saat ini: Awal <b>" + (p.stok_awal ?? 0) + "</b> · Masuk <b>" + (p.stok_masuk || 0) + "</b> · Terjual <b>" + (p.terjual || 0) + "</b>" + (p.bonus ? " · Bonus <b>" + p.bonus + "</b>" : "") + " → Sisa <b>" + p.stok + " pcs</b>.";
+  }
+
+  function bukaStokModal(kodeDefault) {
+    const sel = $("skProduk");
+    if (!sel) return;
+    const list = stokCache.length ? stokCache : (Array.isArray(C.PRODUK) ? C.PRODUK : []);
+    sel.innerHTML = "";
+    list.forEach((p) => {
+      const o = document.createElement("option");
+      o.value = p.kode; o.textContent = p.nama + " (" + p.kode + ")";
+      sel.appendChild(o);
+    });
+    if (kodeDefault && list.some((p) => p.kode === kodeDefault)) sel.value = kodeDefault;
+    $("skMode").value = "tambah";
+    $("skJumlah").value = "";
+    $("skTanggal").value = todayIso();
+    $("skKet").value = "";
+    updateSkInfo();
+    $("stokModal").classList.add("on");
+  }
+
+  if ($("btnQuickAddStok")) $("btnQuickAddStok").onclick = () => bukaStokModal("");
+  if ($("skClose")) $("skClose").onclick = () => $("stokModal").classList.remove("on");
+  if ($("skCancel")) $("skCancel").onclick = () => $("stokModal").classList.remove("on");
+  if ($("stokModal")) $("stokModal").onclick = (e) => { if (e.target.id === "stokModal") $("stokModal").classList.remove("on"); };
+  if ($("skProduk")) $("skProduk").onchange = updateSkInfo;
+  if ($("skMode")) $("skMode").onchange = updateSkInfo;
+
+  if ($("skSave")) $("skSave").onclick = async () => {
+    const kode = $("skProduk").value;
+    const mode = $("skMode").value;
+    const jumlah = parseInt($("skJumlah").value, 10);
+    const tanggal = $("skTanggal").value || todayIso();
+    const ket = $("skKet").value.trim();
+
+    if (!kode) { toast("Pilih produk dulu", "bad"); return; }
+    if (mode === "tambah" && (isNaN(jumlah) || jumlah <= 0)) { toast("Isi jumlah penambahan > 0", "bad"); return; }
+    if (mode === "set_awal" && (isNaN(jumlah) || jumlah < 0)) { toast("Isi stok awal yang valid", "bad"); return; }
+
+    const btn = $("skSave");
+    btn.disabled = true; btn.textContent = "Menyimpan…";
+    try {
+      await api({ aksi: "updateStok", kode, mode, jumlah: isNaN(jumlah) ? 0 : jumlah, tanggal, ket });
+      $("stokModal").classList.remove("on");
+      toast(mode === "tambah" ? "Stok +" + jumlah + " pcs ditambahkan ✓" : "Stok diperbarui ✓", "good");
+      await muatStokDanRiwayat();
+      if (activeView === "foto") await renderFotoProduk();
+    } catch (e) {
+      toast(e.message || "Gagal menyimpan stok", "bad");
+    } finally {
+      btn.disabled = false; btn.textContent = "Simpan Stok";
+    }
+  };
+
   /* ---------- load data ---------- */
   async function load() {
     updateBanner();
@@ -1461,6 +1609,7 @@
       renderTabs();
       render();
       renderDashboard();
+      muatStokDanRiwayat();
     } catch (e) {
       setConnStatus(false, "Gagal terhubung");
       toast(e.message || "Gagal memuat data", "bad");
