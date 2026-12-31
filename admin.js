@@ -325,9 +325,12 @@
     renderMap(st.perKota);
   }
 
+  function numOr0(v) { return (v === null || v === undefined || v === "") ? 0 : v; }
+
   function renderChartActive() {
     document.querySelectorAll("#sizeChart .hrow").forEach((el) => {
-      const k = (el.querySelector(".k")?.textContent || "").trim();
+      const kEl = el.querySelector(".k");
+      const k = (kEl && kEl.textContent ? kEl.textContent : "").trim();
       el.classList.toggle("active", !!activeProdFilter && k === activeProdFilter);
     });
   }
@@ -769,9 +772,9 @@
       '<div class="prd-nama">' + esc(p.nama || p.kode) + '</div>' +
       '<div class="prd-harga">' + rp(p.harga) + ' <small>/ pcs</small></div>' +
       '<div class="prd-metrics">' +
-        '<div><div class="m-lbl">Awal</div><div class="m-val">' + (isUnlim ? "—" : (p.stok_awal ?? 0)) + '</div></div>' +
-        '<div><div class="m-lbl">Terjual</div><div class="m-val">' + (p.terjual ?? 0) + '</div></div>' +
-        '<div><div class="m-lbl">Bonus</div><div class="m-val">' + (p.bonus ?? 0) + '</div></div>' +
+        '<div><div class="m-lbl">Awal</div><div class="m-val">' + (isUnlim ? "—" : numOr0(p.stok_awal)) + '</div></div>' +
+        '<div><div class="m-lbl">Terjual</div><div class="m-val">' + numOr0(p.terjual) + '</div></div>' +
+        '<div><div class="m-lbl">Bonus</div><div class="m-val">' + numOr0(p.bonus) + '</div></div>' +
       '</div>';
 
     const foot = document.createElement("div");
@@ -1471,10 +1474,19 @@
 
   /* ---------- Fullscreen halaman & tabel pesanan ---------- */
   if ($("btnFullscreen")) $("btnFullscreen").onclick = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req) {
+        const res = req.call(docEl);
+        if (res && res.catch) res.catch(() => {});
+      }
     } else {
-      document.exitFullscreen?.().catch(() => {});
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) {
+        const res = ex.call(document);
+        if (res && res.catch) res.catch(() => {});
+      }
     }
   };
   document.addEventListener("fullscreenchange", () => {
@@ -1492,7 +1504,8 @@
   }
   if ($("btnTableFull")) $("btnTableFull").onclick = () => toggleTableFull();
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && $("ordersCard")?.classList.contains("is-full")) toggleTableFull(false);
+    const oc = $("ordersCard");
+    if (e.key === "Escape" && oc && oc.classList.contains("is-full")) toggleTableFull(false);
   });
 
   $("tabDash").onclick = () => { showView("dash"); load(); };
@@ -1689,7 +1702,7 @@
                     : '<span class="pill-badge ok">' + p.stok + ' pcs</span>'));
           return '<tr>' +
             '<td><div style="font-weight:600;color:var(--ink)">' + esc(p.nama || p.kode) + '</div>' +
-            '<div class="mut mono" style="font-size:10.5px">' + esc(p.kode) + (isUnlim ? '' : ' · awal ' + (p.stok_awal ?? 0)) + '</div></td>' +
+            '<div class="mut mono" style="font-size:10.5px">' + esc(p.kode) + (isUnlim ? '' : ' · awal ' + numOr0(p.stok_awal)) + '</div></td>' +
             '<td style="text-align:center">' + (masuk > 0 ? '<b style="color:var(--emerald)">+' + masuk + '</b>' : '<span class="mut">0</span>') + '</td>' +
             '<td style="text-align:center">' + keluar + (p.bonus ? '<div class="mut" style="font-size:10px">bns ' + p.bonus + '</div>' : '') + '</td>' +
             '<td style="text-align:right">' + sisaBadge + '</td>' +
@@ -1745,7 +1758,7 @@
     const unlim = p.stok === null || p.stok === undefined || p.stok === "";
     info.innerHTML = unlim
       ? "Saat ini: <b>Stok tak terbatas</b> (terjual " + (p.terjual || 0) + " pcs)."
-      : "Saat ini: Awal <b>" + (p.stok_awal ?? 0) + "</b> · Masuk <b>" + (p.stok_masuk || 0) + "</b> · Terjual <b>" + (p.terjual || 0) + "</b>" + (p.bonus ? " · Bonus <b>" + p.bonus + "</b>" : "") + " → Sisa <b>" + p.stok + " pcs</b>.";
+      : "Saat ini: Awal <b>" + numOr0(p.stok_awal) + "</b> · Masuk <b>" + (p.stok_masuk || 0) + "</b> · Terjual <b>" + (p.terjual || 0) + "</b>" + (p.bonus ? " · Bonus <b>" + p.bonus + "</b>" : "") + " → Sisa <b>" + p.stok + " pcs</b>.";
   }
 
   function bukaStokModal(kodeDefault) {

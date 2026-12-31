@@ -78,7 +78,7 @@
       img.className = "p-img";
       if (p.gambar) {
         const im = document.createElement("img");
-        im.src = p.gambar; im.alt = p.nama; im.loading = "lazy";
+        im.src = p.gambar; im.alt = p.nama;
         img.appendChild(im);
       } else {
         img.textContent = (p.nama || "B").trim().charAt(0).toUpperCase();
@@ -819,7 +819,8 @@
     const lm = document.getElementById("locMap"); if (lm) lm.style.display = "none";
     $("drop").classList.remove("has");
     $("dropText").textContent = "Ketuk / klik untuk memilih foto bukti bayar";
-    $("drop").querySelector("img")?.remove();
+    const oldDropImg = $("drop").querySelector("img");
+    if (oldDropImg) oldDropImg.remove();
     $("setelahKirim").textContent = "";
     $("waNotif").style.display = "none";
     $("okMsg").style.display = "none";
@@ -898,11 +899,24 @@
     $("omClose").onclick = () => tutupOrderModal(true);
     m.onclick = (ev) => { if (ev.target === m) tutupOrderModal(true); };
     $("omCopy").onclick = async () => {
+      const val = snap.no || "";
       try {
-        await navigator.clipboard.writeText(snap.no || "");
-        toast("Nomor pesanan disalin: " + snap.no, "good");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = val;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        toast("Nomor pesanan disalin: " + val, "good");
       } catch (err) {
-        toast("No. pesanan: " + snap.no, "good");
+        toast("No. pesanan: " + val, "good");
       }
     };
 
