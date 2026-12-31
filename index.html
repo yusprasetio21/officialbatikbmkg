@@ -299,8 +299,6 @@
   </section>
   <!-- FORM (utama — pembeli langsung di sini) -->
   <section class="section" id="pesan">
-  <!-- FORM (utama — pembeli langsung di sini) -->
-  <section class="section" id="pesan">
     <div class="section-head">
       <div><div class="tag">Formulir Pesanan</div><h2>Pesan batik sekarang</h2></div>
     </div>
@@ -352,6 +350,7 @@
             <div class="val" id="totalBayar">Rp 0</div>
           </div>
         </div>
+        <div class="ok" id="bonusInfo" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:#e6f3ec;border:1px solid #b9dfca"></div>
 
         <hr class="sep">
 
@@ -360,12 +359,37 @@
         <div class="steps" id="stepsInfo">
           Setelah menekan <b>Kirim Pesanan</b>, kamu akan mendapatkan nomor pesanan &amp; total bayar.
           Lalu upload bukti transfer di sini dan tekan <b>Kirim Bukti</b>.
+          <div id="bankInfoBox" style="margin-top:6px;font-weight:600;color:var(--ink);display:none"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <div>
+            <label for="namaTransfer" style="margin-top:0">Nama Pengirim / Rekening</label>
+            <input id="namaTransfer" placeholder="Opsional (sesuai mutasi)">
+          </div>
+          <div>
+            <label for="bankTransfer" style="margin-top:0">Bank / E-Wallet</label>
+            <select id="bankTransfer">
+              <option value="">-- Pilih --</option>
+              <option>Mandiri</option>
+              <option>BNI</option>
+              <option>BRI</option>
+              <option>BCA</option>
+              <option>BSI</option>
+              <option>Jago</option>
+              <option>DANA</option>
+              <option>QRIS</option>
+              <option>Tunai</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
         </div>
 
         <div class="drop" id="drop">
           <div id="dropText">Ketuk / klik untuk memilih foto bukti bayar</div>
           <input type="file" id="bukti" accept="image/*" hidden>
         </div>
+        <div class="hint">Foto otomatis dikompres agar jelas dilihat admin &amp; rapi tersimpan di Google Sheet.</div>
         <div class="err" id="errBukti">Bukti bayar wajib dipilih.</div>
 
         <button type="submit" class="btn btn-gold" id="btnKirim" style="width:100%;margin-top:16px">Kirim Pesanan</button>

@@ -1,11 +1,9 @@
 /* =========================================================
-   BELI BATIK BMKG — app.js (vanilla JS, tanpa framework)
-   Alur:
-   1. User isi nama, ukuran (custom: L 3, XL 2, ...), alamat
-   2. Klik "Kirim Pesanan" -> data masuk Google Sheet (status Menunggu Pembayaran)
-      -> dapat No. Pesanan + Total Bayar
-   3. User upload bukti bayar -> dikirim ke Google Drive (link disimpan di Sheet)
-      -> status di Sheet berubah jadi "Bukti Terkirim"
+   OFFICIAL BATIK BMKG — app.js (vanilla JS, tanpa framework)
+   100% terhubung ke Google Sheet lewat Apps Script (tanpa Drive / Cloudflare!)
+   - Sinkron produk, harga, stok real-time & foto dari tab ProdukStok
+   - Promo bonus otomatis (mis. beli >= 10 pcs BATIK BMKG-3M -> +1 gratis)
+   - Kompresi foto bukti bayar di browser (thumbnail CellImage + versi tajam chunk)
    ========================================================= */
 (function () {
   "use strict";
@@ -13,26 +11,34 @@
   const $ = (id) => document.getElementById(id);
   const rp = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
 
-  /* ---------- 1. Katalog produk ---------- */
-  const PRODUK = Array.isArray(C.PRODUK) && C.PRODUK.length ? C.PRODUK : [];
-  const KODE_DEFAULT = PRODUK.length ? PRODUK[0].kode : "";
+  const URL_KEY = "batik_webapp_url";
+  function getWebAppUrl() {
+    const cfg = String(C.WEB_APP_URL || "").trim();
+    if (cfg && cfg.indexOf("GANTI_DENGAN_URL") === -1) return cfg;
+    return String(localStorage.getItem(URL_KEY) || "").trim();
+  }
 
-  function produkByKode(kode) {
-    return PRODUK.find((p) => p.kode === kode) || PRODUK[0] || null;
-  }
-  function stokProduk(kode) {
-    const p = produkByKode(kode);
-    return p ? Number(p.stok) || 0 : 0;
-  }
-  function unitProduk(kode) {
-    const p = produkByKode(kode);
-    return (p && p.unit) || "pcs";
-  }
-  /* Ukuran baju (S/M/L/XL/XXL) hanya untuk produk bertipe "baju" */
+  /* ---------- 1. Katalog produk & aturan bonus ---------- */
+  const PRODUK = Array.isArray(C.PRODUK) ? C.PRODUK.map((p) => Object.assign({}, p)) : [];
+  const BONUS = Object.assign({ kode: "BATIK BMKG-3M", minQty: 10, bonusQty: 1 }, C.BONUS || {});
   const UKURAN_BAJU = Array.isArray(C.UKURAN_BAJU) && C.UKURAN_BAJU.length
     ? C.UKURAN_BAJU
     : ["S", "M", "L", "XL", "XXL"];
+
+  function produkByKode(kode) {
+    const k = String(kode || "").toUpperCase();
+    return PRODUK.find((p) => String(p.kode || "").toUpperCase() === k) || null;
+  }
   function isBaju(p) { return !!p && String(p.tipe || "").toLowerCase() === "baju"; }
+  function isUnlimited(p) { return !p || p.stok === null || p.stok === undefined || p.stok === ""; }
+
+  function hitungBonusItem(kode, qty) {
+    if (!BONUS.bonusQty || !BONUS.minQty || !BONUS.kode) return 0;
+    if (String(kode || "").toUpperCase() === String(BONUS.kode).toUpperCase() && qty >= Number(BONUS.minQty)) {
+      return Number(BONUS.bonusQty) || 0;
+    }
+    return 0;
+  }
 
   $("judulApp").textContent = C.NAMA_APP || "Official Batik BMKG";
   document.title = C.NAMA_APP || "Official Batik BMKG";
@@ -40,11 +46,11 @@
   function renderHargaHero() {
     const el = $("hargaHero");
     if (!el) return;
-    if (!PRODUK.length) { el.textContent = "-"; return; }
-    const min = Math.min.apply(null, PRODUK.map((p) => Number(p.harga) || 0));
-    el.textContent = rp(min);
+    const valid = PRODUK.map((p) => Number(p.harga) || 0).filter((h) => h > 0);
+    if (!valid.length) { el.textContent = "-"; return; }
+    el.textContent = rp(Math.min.apply(null, valid));
     const note = $("hargaHeroNote");
-    if (note) note.textContent = "mulai per " + (PRODUK[0].unit || "pcs");
+    if (note) note.textContent = "mulai per pcs";
   }
 
   const thn = document.getElementById("tahun");
@@ -52,10 +58,11 @@
 
   /* ---------- 1b. Grid katalog ---------- */
   function labelStok(p) {
+    if (isUnlimited(p)) return { cls: "banyak", txt: "Tersedia", habis: false };
     const s = Number(p.stok) || 0;
-    if (s <= 0) return { cls: "banyak", txt: "Tersedia" };
-    if (s <= 20) return { cls: "habis", txt: "Sisa " + s };
-    return { cls: "ada", txt: "Stok " + s };
+    if (s <= 0) return { cls: "habis", txt: "Habis", habis: true };
+    if (s <= 20) return { cls: "habis", txt: "Sisa " + s, habis: false };
+    return { cls: "ada", txt: "Stok " + s, habis: false };
   }
 
   function renderKatalog() {
@@ -77,12 +84,17 @@
         img.textContent = (p.nama || "B").trim().charAt(0).toUpperCase();
       }
 
+      const promo = (String(p.kode || "").toUpperCase() === String(BONUS.kode || "").toUpperCase() && BONUS.minQty > 0)
+        ? '<div class="p-size" style="background:#e6f3ec;border-color:#b9dfca;color:#1f6a49">Promo: beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
+        : "";
+
       const body = document.createElement("div");
       body.className = "p-body";
       body.innerHTML =
         '<div class="p-kode">' + esc(p.kode || "") + '</div>' +
         '<div class="p-nama">' + esc(p.nama || "") + '</div>' +
         (isBaju(p) ? '<div class="p-size">Baju &middot; ukuran ' + esc(UKURAN_BAJU.join(" / ")) + '</div>' : '') +
+        promo +
         '<div class="p-desk">' + esc(p.deskripsi || "") + '</div>' +
         '<div class="p-foot">' +
           '<div class="p-harga">' + rp(p.harga) + ' <small>/ ' + esc(p.unit || "pcs") + '</small></div>' +
@@ -92,7 +104,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn btn-gold p-beli";
-      btn.textContent = "Pilih produk";
+      btn.textContent = st.habis ? "Stok Habis" : "Pilih produk";
+      btn.disabled = st.habis;
       btn.addEventListener("click", () => {
         tambahProduk(p.kode);
         const tgt = document.getElementById("pesan");
@@ -106,40 +119,46 @@
     });
   }
 
-  /* ---------- 1d. Ambil foto produk dari sheet (diupload admin) ---------- */
+  /* ---------- 1d. Muat katalog, harga, stok & foto dari Google Sheet ---------- */
   async function muatFotoProduk() {
+    if (!getWebAppUrl()) return;
     try {
       const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getProduk" });
       const dariSheet = out.produk || [];
       if (!dariSheet.length) return;
+
       dariSheet.forEach((s) => {
-        const p = PRODUK.find((x) => String(x.kode).toLowerCase() === String(s.kode).toLowerCase());
-        if (!p) {
-          // produk baru yang dibuat dari admin (mis. Baju Batik)
-          if (String(s.kode || "").trim()) {
-            PRODUK.push({
-              kode: s.kode,
-              nama: s.nama || s.kode,
-              harga: Number(s.harga) || 0,
-              stok: Number(s.stok) || 0,
-              unit: "pcs",
-              tipe: s.tipe || "kain",
-              deskripsi: "",
-              gambar: s.gambar || ""
-            });
-          }
-          return;
+        const idx = PRODUK.findIndex((x) => String(x.kode).toUpperCase() === String(s.kode).toUpperCase());
+        if (idx === -1) {
+          PRODUK.push({
+            kode: s.kode,
+            nama: s.nama || s.kode,
+            harga: Number(s.harga) || 0,
+            stok: (s.stok === null || s.stok === undefined || s.stok === "") ? null : Number(s.stok),
+            unit: "pcs",
+            tipe: s.tipe || "kain",
+            deskripsi: "",
+            gambar: s.gambar || ""
+          });
+        } else {
+          const p = PRODUK[idx];
+          if (s.nama) p.nama = s.nama;
+          if (Number(s.harga) > 0) p.harga = Number(s.harga);
+          p.stok = (s.stok === null || s.stok === undefined || s.stok === "") ? null : Number(s.stok);
+          if (s.gambar) p.gambar = s.gambar;
+          if (s.tipe) p.tipe = s.tipe;
         }
-        if (s.gambar) p.gambar = s.gambar;
-        if (s.tipe) p.tipe = s.tipe;
       });
+
+      renderHargaHero();
       renderKatalog();
       initCarousel();
       refreshSemuaBaris();
-    } catch (e) { /* pakai gambar dari config.js */ }
+    } catch (e) { /* tetap pakai fallback config.js */ }
   }
 
   /* ---------- 1c. Navigasi carousel katalog ---------- */
+  let carouselBound = false;
   function initCarousel() {
     const grid = $("gridProduk");
     const prev = $("katPrev");
@@ -167,31 +186,25 @@
         '<i class="' + (i === active ? "on" : "") + '"></i>').join("");
     }
 
-    if (prev) prev.addEventListener("click", () => {
-      grid.scrollBy({ left: -step(), behavior: "smooth" });
-    });
-    if (next) next.addEventListener("click", () => {
-      grid.scrollBy({ left: step(), behavior: "smooth" });
-    });
-
-    // klik titik -> lompat ke kartu tersebut
-    if (dots) dots.addEventListener("click", (e) => {
-      const idx = [...dots.children].indexOf(e.target);
-      if (idx >= 0) grid.scrollTo({ left: idx * step(), behavior: "smooth" });
-    });
-
-    let raf = null;
-    grid.addEventListener("scroll", () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => { raf = null; updateBtns(); });
-    });
-    window.addEventListener("resize", updateBtns);
-
+    if (!carouselBound) {
+      carouselBound = true;
+      if (prev) prev.addEventListener("click", () => grid.scrollBy({ left: -step(), behavior: "smooth" }));
+      if (next) next.addEventListener("click", () => grid.scrollBy({ left: step(), behavior: "smooth" }));
+      if (dots) dots.addEventListener("click", (e) => {
+        const idx = [...dots.children].indexOf(e.target);
+        if (idx >= 0) grid.scrollTo({ left: idx * step(), behavior: "smooth" });
+      });
+      let raf = null;
+      grid.addEventListener("scroll", () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => { raf = null; updateBtns(); });
+      });
+      window.addEventListener("resize", updateBtns);
+    }
     updateBtns();
-    return updateBtns;
   }
 
-  /* ---------- 2. Baris produk dinamis (default kosong) ---------- */
+  /* ---------- 2. Baris produk dinamis ---------- */
   const listEl = $("produkList");
   const emptyEl = $("produkEmpty");
 
@@ -199,29 +212,32 @@
     if (emptyEl) emptyEl.style.display = listEl.children.length ? "none" : "";
   }
 
-  /* Isi ulang pilihan produk di baris yang sudah ada (setelah PRODUK berubah
-     karena data sheet Produk termuat / ada produk baju baru dari admin). */
+  function isiOpsiSelect(sel) {
+    sel.innerHTML = "";
+    const o0 = document.createElement("option");
+    o0.value = ""; o0.textContent = "-- Pilih produk --";
+    sel.appendChild(o0);
+    PRODUK.forEach((p) => {
+      const o = document.createElement("option");
+      o.value = p.kode;
+      const stTxt = isUnlimited(p) ? "" : " (stok " + p.stok + ")";
+      o.textContent = p.nama + " - " + rp(p.harga) + stTxt;
+      if (!isUnlimited(p) && Number(p.stok) <= 0) o.disabled = true;
+      sel.appendChild(o);
+    });
+  }
+
   function refreshSemuaBaris() {
     listEl.querySelectorAll(".produk-row").forEach((row) => {
       const sel = row.querySelector("select");
       if (!sel) return;
       const cur = sel.value;
-      sel.innerHTML = "";
-      const o0 = document.createElement("option");
-      o0.value = ""; o0.textContent = "-- Pilih produk --";
-      sel.appendChild(o0);
-      PRODUK.forEach((p) => {
-        const o = document.createElement("option");
-        o.value = p.kode;
-        o.textContent = p.nama + " - " + rp(p.harga);
-        sel.appendChild(o);
-      });
+      isiOpsiSelect(sel);
       sel.value = PRODUK.some((p) => p.kode === cur) ? cur : "";
       sel.dispatchEvent(new Event("change"));
     });
   }
 
-  /* Sisipkan / tambah satu baris. kode = "" -> belum memilih produk. */
   function buatBaris(kode, sizeDefault) {
     if (!PRODUK.length) return;
     const row = document.createElement("div");
@@ -229,16 +245,7 @@
 
     const sel = document.createElement("select");
     sel.setAttribute("aria-label", "Pilih produk");
-    const o0 = document.createElement("option");
-    o0.value = "";
-    o0.textContent = "-- Pilih produk --";
-    sel.appendChild(o0);
-    PRODUK.forEach((p) => {
-      const o = document.createElement("option");
-      o.value = p.kode;
-      o.textContent = p.nama + " - " + rp(p.harga);
-      sel.appendChild(o);
-    });
+    isiOpsiSelect(sel);
     if (kode) sel.value = kode;
 
     const qty = document.createElement("input");
@@ -266,16 +273,22 @@
     sub.innerHTML = '<span class="sub-lbl">Subtotal</span><b class="sub-val">Rp 0</b>';
 
     function refreshSub() {
-      const p = produkByKode(sel.value) || {};
+      const p = produkByKode(sel.value);
       const q = parseInt(qty.value, 10) || 0;
-      const satuan = Number(p.harga) || 0;
+      const satuan = p ? Number(p.harga) || 0 : 0;
       const total = satuan * q;
       const baju = isBaju(p) && sel.value;
+      const bonus = p ? hitungBonusItem(p.kode, q) : 0;
       sizeWrap.style.display = baju ? "" : "none";
-      sub.querySelector(".sub-lbl").textContent = p.kode
-        ? (q + " " + (p.unit || "pcs") + (baju ? " (" + sizeSel.value + ")" : "") + " x " + rp(satuan))
-        : "Pilih produk dulu";
-      sub.querySelector(".sub-val").textContent = p.kode ? rp(total) : "Rp 0";
+      if (!p) {
+        sub.querySelector(".sub-lbl").textContent = "Pilih produk dulu";
+        sub.querySelector(".sub-val").textContent = "Rp 0";
+        return;
+      }
+      const bonusTxt = bonus > 0 ? " + " + bonus + " GRATIS" : "";
+      sub.querySelector(".sub-lbl").textContent =
+        q + " " + (p.unit || "pcs") + (baju ? " (" + sizeSel.value + ")" : "") + " x " + rp(satuan) + bonusTxt;
+      sub.querySelector(".sub-val").textContent = rp(total);
     }
 
     del.addEventListener("click", () => { row.remove(); setEmpty(); hitungTotal(); });
@@ -290,9 +303,6 @@
     hitungTotal();
   }
 
-  /* Tombol "Pilih produk" di kartu katalog.
-     Kalau baris belum ada, isi baris kosong pertama; kalau produk sudah ada
-     barisnya, tambah qty-nya; kalau sudah ada produk lain, buat baris baru. */
   function tambahProduk(kode) {
     if (!kode) return;
     const rows = listEl.querySelectorAll(".produk-row");
@@ -313,7 +323,8 @@
 
   const addProdukBtn = $("addProduk");
   if (addProdukBtn) addProdukBtn.addEventListener("click", () => buatBaris());
-  /* ---------- 3. Hitung total ---------- */
+
+  /* ---------- 3. Hitung total & bonus ---------- */
   function kumpulkanPesanan() {
     const items = [];
     listEl.querySelectorAll(".produk-row").forEach((row) => {
@@ -325,13 +336,15 @@
         const p = produkByKode(kode) || {};
         const sizeSel = row.querySelector(".size-wrap select");
         const ukuran = (isBaju(p) && sizeSel) ? sizeSel.value : "";
+        const bonus = hitungBonusItem(kode, qty);
         items.push({
           kode: kode,
           nama: p.nama || kode,
           harga: Number(p.harga) || 0,
           unit: p.unit || "pcs",
           ukuran: ukuran,
-          qty: qty
+          qty: qty,
+          bonus: bonus
         });
       }
     });
@@ -341,17 +354,30 @@
   function hitungTotal() {
     const items = kumpulkanPesanan();
     const totalPcs = items.reduce((a, b) => a + b.qty, 0);
+    const totalBonus = items.reduce((a, b) => a + (b.bonus || 0), 0);
     const total = items.reduce((a, b) => a + (Number(b.harga) || 0) * b.qty, 0);
+
     const elPcs = $("totalPcs");
-    if (elPcs) elPcs.textContent = totalPcs + " pcs";
+    if (elPcs) elPcs.textContent = totalPcs + " pcs" + (totalBonus ? " (+" + totalBonus + " bonus)" : "");
     const elTot = $("totalBayar");
     if (elTot) elTot.textContent = rp(total);
-    return { items, totalPcs, total };
+
+    const bi = $("bonusInfo");
+    if (bi) {
+      if (totalBonus > 0) {
+        bi.textContent = "🎁 Selamat! Anda mendapat BONUS +" + totalBonus + " pcs GRATIS (total diterima: " + (totalPcs + totalBonus) + " pcs).";
+        bi.style.display = "block";
+      } else {
+        bi.style.display = "none";
+      }
+    }
+    return { items, totalPcs, totalBonus, total };
   }
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
+
   /* ---------- 4. Toast ---------- */
   let toastTimer = null;
   function toast(msg, type) {
@@ -362,23 +388,81 @@
     toastTimer = setTimeout(() => (t.className = "toast " + (type || "")), 4200);
   }
 
-  /* ---------- 5. Upload file ke Cloudflare Worker ---------- */
-  async function uploadFile(file) {
-    if (!C.UPLOAD_URL) throw new Error("UPLOAD_URL belum diisi di config.js (lihat README.md).");
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("prefix", C.UPLOAD_RESEP || "batikbmkg");
-    fd.append("secret", C.SECRET || "");
-    const res = await fetch(C.UPLOAD_URL, { method: "POST", body: fd });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out.url) throw new Error(out.error || "Upload gagal (HTTP " + res.status + ")");
-    return out.url;
+  /* ---------- 5. Kompresi gambar di browser (100% Google Sheet, tanpa Drive!) ---------- */
+  const CHUNK_SIZE = 45000;
+  const MAX_SHARP_LEN = 175000; // ~130 KB JPEG tajam (muat 4 sel x 45rb char)
+  const MAX_THUMB_LEN = 38000;  // aman untuk CellImage & cell Sheet
+
+  function bacaGambar(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("File bukan gambar yang valid."));
+        img.onload = () => resolve(img);
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function renderCanvas(img, maxW, quality) {
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (w > maxW) {
+      h = Math.round((h * maxW) / w);
+      w = maxW;
+    }
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", quality);
+  }
+
+  function splitChunks(str, size) {
+    const out = [];
+    for (let i = 0; i < str.length; i += size) out.push(str.slice(i, i + size));
+    return out;
+  }
+
+  async function kompresGambar(file) {
+    const img = await bacaGambar(file);
+
+    // 1. Versi tajam untuk halaman Admin (iterasi ukuran & kualitas agar selalu <= MAX_SHARP_LEN)
+    let sharp = "";
+    const presetsSharp = [
+      [1024, 0.78], [960, 0.72], [900, 0.65], [820, 0.58], [720, 0.52], [640, 0.45], [540, 0.40]
+    ];
+    for (const [w, q] of presetsSharp) {
+      sharp = renderCanvas(img, w, q);
+      if (sharp.length <= MAX_SHARP_LEN) break;
+    }
+    if (sharp.length > MAX_SHARP_LEN) sharp = renderCanvas(img, 460, 0.35);
+
+    // 2. Versi thumbnail untuk CellImage di kolom Google Sheet
+    let thumb = "";
+    const presetsThumb = [[260, 0.6], [220, 0.52], [180, 0.45], [140, 0.4]];
+    for (const [w, q] of presetsThumb) {
+      thumb = renderCanvas(img, w, q);
+      if (thumb.length <= MAX_THUMB_LEN) break;
+    }
+
+    return {
+      nama_file: file.name || "bukti.jpg",
+      thumb_data: thumb,
+      chunks: splitChunks(sharp, CHUNK_SIZE)
+    };
   }
 
   /* ---------- 6. Kirim data ke Google Apps Script ---------- */
-  // Pakai POST text/plain supaya tidak kena preflight CORS pada Apps Script
   async function kirimKeSheet(payload) {
-    const res = await fetch(C.WEB_APP_URL, {
+    const url = getWebAppUrl();
+    if (!url) throw new Error("Aplikasi belum terhubung ke Google Sheet (WEB_APP_URL belum diisi di config.js).");
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload),
@@ -386,15 +470,13 @@
     });
     const teks = await res.text();
     let out;
-    try { out = JSON.parse(teks); } catch (e) { throw new Error("Respon tidak valid dari server: " + teks.slice(0, 120)); }
-    if (!out.ok) throw new Error(out.error || "Gagal menyimpan pesanan");
+    try { out = JSON.parse(teks); } catch (e) { throw new Error("Respon server tidak valid: " + teks.slice(0, 120)); }
+    if (!out.ok) throw new Error(out.error || "Gagal menyimpan data");
     return out;
   }
 
-  /* ---------- 7. Submit pesanan ---------- */
-  let nomorPesananAktif = null; // disimpan setelah kirim pesanan pertama
-
-  /* ---------- 7a. Lokasi (maps) ---------- */
+  /* ---------- 7. Lokasi & Submit Pesanan ---------- */
+  let nomorPesananAktif = null;
   const LOKASI = { lat: "", lon: "", kota: "" };
 
   function setLokasiInfo(html) {
@@ -402,7 +484,6 @@
     if (el) el.innerHTML = html;
   }
 
-  // tombol "Gunakan lokasi saya" → ip geolocation (gratis, tanpa izin berat)
   async function deteksiLokasi() {
     const btn = document.getElementById("btnLoc");
     const info = document.getElementById("locInfo");
@@ -414,14 +495,14 @@
       if (!o || !o.latitude) throw new Error("tidak ditemukan");
       LOKASI.lat = String(o.latitude);
       LOKASI.lon = String(o.longitude);
-      LOKASI.kota = [o.city, o.region, o.country_name].filter(Boolean).join(", ");
-      if (pickMap && pickMarker) { pickMarker.setLatLng([parseFloat(LOKASI.lat), parseFloat(LOKASI.lon)]); pickMap.setView([parseFloat(LOKASI.lat), parseFloat(LOKASI.lon)], 13); }
-      setLokasiInfo("📍 Terdeteksi: <b>" + esc(LOKASI.kota) + "</b> (perkiraan dari alamat IP)");
-      // isi otomatis alamat kalau masih kosong / belum diisi manual
-      const al = $("alamat");
-      if (al && !al.value.trim()) {
-        al.value = [o.city, o.region, o.country_name].filter(Boolean).join(", ");
+      LOKASI.kota = [o.city, o.region].filter(Boolean).join(", ");
+      if (pickMap && pickMarker) {
+        pickMarker.setLatLng([parseFloat(LOKASI.lat), parseFloat(LOKASI.lon)]);
+        pickMap.setView([parseFloat(LOKASI.lat), parseFloat(LOKASI.lon)], 13);
       }
+      setLokasiInfo("📍 Terdeteksi: <b>" + esc(LOKASI.kota) + "</b> (perkiraan dari alamat IP)");
+      const al = $("alamat");
+      if (al && !al.value.trim()) al.value = [o.city, o.region, o.country_name].filter(Boolean).join(", ");
       toast("Lokasi terdeteksi: " + LOKASI.kota, "good");
     } catch (e) {
       setLokasiInfo("Gagal mendeteksi lokasi. Isi alamat manual ya.");
@@ -431,7 +512,6 @@
     }
   }
 
-  /* ---------- 7b. Submit pesanan ---------- */
   function validasiDasar() {
     const nama = $("nama").value.trim();
     const hp = $("hp").value.trim();
@@ -442,23 +522,35 @@
     const { items, totalPcs } = kumpulkanPesanan();
     if (!items.length) return "Pilih minimal 1 produk dari katalog (atau tambah baris produk) dengan jumlah > 0.";
     if (totalPcs < (C.MIN_PCS || 1)) return "Minimal pemesanan " + (C.MIN_PCS || 1) + " pcs.";
+
+    // Cek stok lokal sebelum submit
+    for (const it of items) {
+      const p = produkByKode(it.kode);
+      if (p && !isUnlimited(p)) {
+        const butuh = it.qty + (it.bonus || 0);
+        if (butuh > Number(p.stok)) {
+          return "Stok " + p.nama + " tersisa " + p.stok + " pcs (dibutuhkan " + butuh + " pcs" + (it.bonus ? " termasuk bonus" : "") + ").";
+        }
+      }
+    }
     return "";
   }
 
-  function payloadPesanan(tambah) {
-    const { items, totalPcs, total } = hitungTotal();
+  function payloadPesanan() {
+    const { items, totalPcs, totalBonus, total } = hitungTotal();
     return {
       secret: C.SECRET,
       aksi: "pesanan",
-      no_pesanan: tambah ? "" : nomorPesananAktif || "", // kosong = buat baru
+      channel: "Web",
       nama: $("nama").value.trim(),
       hp: $("hp").value.trim(),
       alamat: $("alamat").value.trim(),
       catatan: $("catatan").value.trim(),
-      items,                 // [{kode, nama, harga, unit, qty}, ...]
+      nama_transfer: ($("namaTransfer") && $("namaTransfer").value.trim()) || "",
+      bank_transfer: ($("bankTransfer") && $("bankTransfer").value) || "",
+      items,
       total_pcs: totalPcs,
-      harga_satuan: 0, // harga per produk ada di items
-      // lokasi (dari tombol "Gunakan lokasi saya" / peta)
+      total_bonus: totalBonus,
       lat: LOKASI.lat,
       lon: LOKASI.lon,
       kota: LOKASI.kota,
@@ -480,43 +572,47 @@
 
     try {
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span>' + (nomorPesananAktif ? "Mengirim bukti..." : "Mengirim pesanan...");
+      btn.innerHTML = '<span class="spinner"></span>' + (nomorPesananAktif ? "Mengompres & mengirim bukti..." : "Mengirim pesanan...");
 
-      // 7a. Belum punya nomor pesanan -> kirim pesanan dulu
       if (!nomorPesananAktif) {
-        const out = await kirimKeSheet(payloadPesanan(false));
+        const out = await kirimKeSheet(payloadPesanan());
         nomorPesananAktif = out.no_pesanan;
+        const bTxt = out.total_bonus ? " (+ bonus " + out.total_bonus + " pcs GRATIS!)" : "";
         $("setelahKirim").innerHTML =
-          "No. Pesanan: <b>" + out.no_pesanan + "</b> · Total bayar: <b>" + rp(out.total) + "</b>" +
-          "<br>Simpan nomor ini. Silakan transfer lalu upload bukti bayar.";
-        // tombol notifikasi WhatsApp ke admin
-        const wa = waLinkAdmin(out.no_pesanan, out.total);
+          "No. Pesanan: <b>" + esc(out.no_pesanan) + "</b> · Total bayar: <b>" + rp(out.total) + "</b>" + esc(bTxt) +
+          "<br>Simpan nomor ini. Silakan transfer lalu upload bukti bayar di atas.";
+        const wa = waLinkAdmin(out.no_pesanan, out.total, out.total_bonus || 0);
         if (wa) { $("waNotif").href = wa; $("waNotif").style.display = "inline-flex"; }
         toast("Pesanan tersimpan! No. " + out.no_pesanan, "good");
+        muatFotoProduk(); // segarkan stok di katalog
         if (!bukti) {
-          $("okMsg").textContent = "Pesanan berhasil dicatat. Sekarang upload foto bukti bayar, lalu tekan Kirim Lagi.";
+          $("okMsg").textContent = "Pesanan berhasil dicatat. Sekarang upload foto bukti bayar, lalu tekan Kirim Bukti.";
           $("okMsg").style.display = "block";
           return;
         }
       }
 
-      // 7b. Ada bukti bayar -> upload ke Drive lalu update sheet
       if (bukti) {
-        const urlFb = await uploadFile(bukti);
+        const imgData = await kompresGambar(bukti);
         await kirimKeSheet({
           secret: C.SECRET,
           aksi: "bukti",
           no_pesanan: nomorPesananAktif,
-          bukti_url: urlFb
+          nama_file: imgData.nama_file,
+          thumb_data: imgData.thumb_data,
+          chunks: imgData.chunks,
+          nama_transfer: ($("namaTransfer") && $("namaTransfer").value.trim()) || "",
+          bank_transfer: ($("bankTransfer") && $("bankTransfer").value) || ""
         });
-        $("okMsg").textContent = "Bukti bayar berhasil dikirim untuk pesanan " + nomorPesananAktif + " ✓";
+        $("okMsg").textContent = "Bukti bayar berhasil tersimpan di Google Sheet untuk pesanan " + nomorPesananAktif + " ✓";
         $("okMsg").style.display = "block";
         toast("Bukti bayar terkirim ✓", "good");
-        // reset form untuk pesanan baru
+
         setTimeout(() => {
           $("form").reset();
           listEl.innerHTML = "";
           setEmpty();
+          hitungTotal();
           nomorPesananAktif = null;
           LOKASI.lat = ""; LOKASI.lon = ""; LOKASI.kota = "";
           if (pickMarker) pickMarker.remove(); pickMarker = null;
@@ -527,7 +623,7 @@
           $("drop").querySelector("img")?.remove();
           $("setelahKirim").textContent = "";
           $("waNotif").style.display = "none";
-        }, 1500);
+        }, 1800);
       } else {
         $("errBukti").textContent = "Bukti bayar wajib dipilih.";
         $("errBukti").style.display = "block";
@@ -537,7 +633,6 @@
       $("errForm").textContent = ex.message || "Terjadi kesalahan.";
       $("errForm").style.display = "block";
       toast(ex.message || "Terjadi kesalahan", "bad");
-      // jika pesanan sudah tersimpan tetapi bukti gagal, biarkan nomor tetap ada
     } finally {
       btn.disabled = false;
       btn.textContent = nomorPesananAktif ? "Kirim Bukti" : "Kirim Pesanan";
@@ -596,7 +691,7 @@
   /* ---------- 8. Pilih file bukti ---------- */
   const drop = $("drop"), inputBukti = $("bukti");
   drop.addEventListener("click", () => inputBukti.click());
-  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#f2a33c"; });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#1d6fb8"; });
   drop.addEventListener("dragleave", () => { drop.style.borderColor = ""; });
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.style.borderColor = "";
@@ -608,8 +703,8 @@
     const f = inputBukti.files[0];
     const old = drop.querySelector("img"); if (old) old.remove();
     if (!f) { drop.classList.remove("has"); $("dropText").textContent = "Ketuk / klik untuk memilih foto bukti bayar"; return; }
-    if (f.size > 5 * 1024 * 1024) { toast("Ukuran foto maksimal 5 MB", "bad"); inputBukti.value = ""; return; }
-    $("dropText").textContent = "✓ " + f.name;
+    if (f.size > 10 * 1024 * 1024) { toast("Ukuran foto maksimal 10 MB", "bad"); inputBukti.value = ""; return; }
+    $("dropText").textContent = "✓ " + f.name + " (siap dikompres otomatis)";
     drop.classList.add("has");
     const img = document.createElement("img");
     img.alt = "Pratinjau bukti bayar";
@@ -618,21 +713,22 @@
   }
 
   /* ---------- 8b. Notifikasi WhatsApp ke admin ---------- */
-  function waLinkAdmin(noPesanan, total) {
+  function waLinkAdmin(noPesanan, total, bonus) {
     const wa = String(SET.wa_admin || C.WA_ADMIN || "").replace(/[^0-9]/g, "");
     if (!wa) return "";
     const { items } = kumpulkanPesanan();
-    const detail = items.map((i) => i.nama + " " + i.qty + " " + (i.unit || "pcs")).join(", ");
+    const detail = items.map((i) => i.nama + " " + i.qty + " " + (i.unit || "pcs") + (i.bonus ? " (+" + i.bonus + " bonus)" : "")).join(", ");
     const msg =
       "*PESANAN BARU — " + (C.NAMA_APP || "Official Batik BMKG") + "*\n" +
       "No. Pesanan: " + noPesanan + "\n" +
       "Nama: " + $("nama").value.trim() + "\n" +
       "HP: " + $("hp").value.trim() + "\n" +
       "Produk: " + detail + "\n" +
+      (bonus ? "Bonus: +" + bonus + " pcs GRATIS\n" : "") +
       "Total Bayar: " + rp(total) + "\n" +
       "Alamat: " + $("alamat").value.trim() +
       ($("catatan").value.trim() ? "\nCatatan: " + $("catatan").value.trim() : "") +
-      "\n\nCek di admin: " + location.origin + "/admin.html";
+      "\n\nCek di admin: " + location.origin + "/admin";
     return "https://wa.me/" + wa + "?text=" + encodeURIComponent(msg);
   }
 
@@ -643,12 +739,9 @@
     "Bukti Terkirim": "Bukti bayar diterima, menunggu dicek admin",
     "Diproses (Packing)": "Pesanan sedang dipacking",
     "Dikirim": "Pesanan sudah dikirim",
-    "Selesai": "Pesanan selesai"
+    "Selesai": "Pesanan selesai",
+    "Batal": "Pesanan dibatalkan"
   };
-
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  }
 
   $("btnTrack").addEventListener("click", async () => {
     const no = $("trackNo").value.trim();
@@ -664,23 +757,26 @@
       if (!p) { $("trackErr").textContent = "Nomor pesanan tidak ditemukan."; $("trackErr").style.display = "block"; return; }
 
       const idx = STEPS.indexOf(p.status);
-      const stepsHtml = STEPS.map((s, i) => {
-        const cls = i < idx ? "done" : i === idx ? "done cur" : "";
-        return '<div class="tstep ' + cls + '"><i></i>' + esc(s) + (i === idx ? ' · ' + esc(LABEL[s] || "") : '') + '</div>';
-      }).join("");
+      const stepsHtml = p.status === "Batal"
+        ? '<div class="tstep" style="color:var(--err);font-weight:700">Pesanan dibatalkan</div>'
+        : STEPS.map((s, i) => {
+            const cls = i < idx ? "done" : i === idx ? "done cur" : "";
+            return '<div class="tstep ' + cls + '"><i></i>' + esc(s) + (i === idx ? ' · ' + esc(LABEL[s] || "") : '') + '</div>';
+          }).join("");
 
       $("trackInfo").innerHTML =
         '<div class="tin">' +
           '<b>No. Pesanan</b><span><b>' + esc(p.no) + '</b></span>' +
+          '<b>Tanggal</b><span>' + esc(p.tanggal || "-") + '</span>' +
           '<b>Nama</b><span>' + esc(p.nama) + '</span>' +
-          '<b>Produk</b><span>' + esc(p.ukuran) + ' (' + p.pcs + ' pcs)</span>' +
+          '<b>Produk</b><span>' + esc(p.detail) + ' (' + p.pcs + ' pcs' + (p.bonus ? ' +' + p.bonus + ' bonus' : '') + ')</span>' +
           '<b>Total Bayar</b><span>' + rp(p.total) + '</span>' +
           '<b>Alamat</b><span>' + esc(p.alamat) + '</span>' +
+          '<b>Bukti Bayar</b><span>' + (p.ada_bukti ? '<span style="color:var(--ok);font-weight:600">✓ Sudah diterima</span>' : 'Belum diupload') + '</span>' +
           '<b>Status</b><span>' + esc(p.status) + '</span>' +
         '</div>' +
         (p.resi ? '<div class="tresi">No. Resi: <code>' + esc(p.resi) + '</code>' + (p.kurir ? ' · ' + esc(p.kurir) : '') + '</div>' : '') +
-        '<div style="margin-top:10px">' + stepsHtml + '</div>' +
-        (p.bukti ? '<div style="margin-top:8px"><a href="' + esc(p.bukti) + '" target="_blank" rel="noopener" style="color:var(--acc)">Lihat bukti bayar</a></div>' : '');
+        '<div style="margin-top:10px">' + stepsHtml + '</div>';
       $("trackInfo").style.display = "block";
     } catch (ex) {
       $("trackErr").textContent = ex.message || "Gagal melacak.";
@@ -690,43 +786,35 @@
     }
   });
 
-  /* ---------- 9b. Pengaturan dari sheet (WA admin, link sheet, harga) ---------- */
-  const SET = { wa_admin: C.WA_ADMIN || "", link_sheet: "", catatan: "" };
-  const SHEET_LINK_KEY = "batik_sheet_link";
+  /* ---------- 9b. Pengaturan publik (tanpa membuka link Sheet ke pembeli!) ---------- */
+  const SET = { wa_admin: C.WA_ADMIN || "", catatan: "", bank_info: "" };
 
   async function muatPengaturanPublik() {
+    if (!getWebAppUrl()) return;
     try {
       const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getSettings" });
       if (out.wa_admin) SET.wa_admin = String(out.wa_admin).replace(/[^0-9]/g, "");
-      if (out.link_sheet) SET.link_sheet = out.link_sheet;
-      // harga sekarang per produk (lihat C.PRODUK), jadi setting harga_satuan lama diabaikan
       if (out.catatan) SET.catatan = out.catatan;
-    } catch (e) { /* pakai config.js */ }
-    renderPengaturanUI();
-  }
+      if (out.bank_info) SET.bank_info = out.bank_info;
+      if (out.bonus_kode) BONUS.kode = out.bonus_kode;
+      if (out.bonus_min_qty) BONUS.minQty = Number(out.bonus_min_qty) || 10;
+      if (out.bonus_qty !== undefined) BONUS.bonusQty = Number(out.bonus_qty) || 0;
+    } catch (e) { /* pakai fallback config.js */ }
 
-  function renderPengaturanUI() {
-    // harga sekarang per produk (lihat C.PRODUK), setting harga_satuan lama diabaikan
-    // tombol lihat google sheet
-    let wrap = document.getElementById("sheetLinkWrap");
-    if (SET.link_sheet) {
-      if (!wrap) {
-        wrap = document.createElement("div");
-        wrap.id = "sheetLinkWrap";
-        wrap.style.cssText = "margin-top:14px";
-        const stat = document.querySelector("#pesan .form-grid");
-        if (stat) stat.parentElement.insertBefore(wrap, stat.parentElement.firstChild);
-      }
-      wrap.innerHTML = '<a class="btn btn-ghost" href="' + esc(SET.link_sheet) + '" target="_blank" rel="noopener" style="text-decoration:none">📊 Lihat Google Sheet</a>' +
-        (SET.catatan ? '<div class="hint">' + esc(SET.catatan) + '</div>' : "");
+    const bi = $("bankInfoBox");
+    if (bi && SET.bank_info) {
+      bi.textContent = "Rekening tujuan: " + SET.bank_info;
+      bi.style.display = "block";
     }
+    renderKatalog();
+    initCarousel();
   }
 
   /* ---------- 10. Init ---------- */
   renderHargaHero();
   renderKatalog();
   initCarousel();
-  muatFotoProduk();
   setEmpty();
   muatPengaturanPublik();
+  muatFotoProduk();
 })();

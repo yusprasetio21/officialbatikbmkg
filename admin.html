@@ -13,11 +13,12 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
   .serif{font-family:"Playfair Display",Georgia,serif}
-  .wrap{max-width:1200px;margin:0 auto;padding:20px 20px 60px}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 20px 60px}
   h1{font-family:"Playfair Display",serif;font-size:22px;margin:0;font-weight:600}
   .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
   .mut{color:var(--mut);font-size:13px}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin-bottom:18px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:repeating-linear-gradient(115deg,rgba(29,111,184,.12) 0 1px,transparent 1px 7px);pointer-events:none}
   .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
   input,select,button,textarea{font-family:Inter,system-ui,sans-serif;font-size:14px}
   input,select,textarea{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;color:var(--ink);outline:none}
@@ -26,17 +27,20 @@
   .btn{cursor:pointer;border:0;border-radius:11px;padding:10px 14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:.15s}
   .btn-primary{background:var(--brown);color:#fff}
   .btn-primary:hover{background:#0b3a63}
-  .btn-gold{background:linear-gradient(135deg,#3b8ed6,var(--gold-d));color:#fff}
   .btn-ghost{background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600}
   .btn-ghost:hover{border-color:var(--gold);color:var(--gold-d)}
+  .btn-ghost.active{background:var(--brown);color:#fff;border-color:var(--brown)}
   .btn-sm{padding:7px 11px;font-size:12px}
   .btn-ok{background:#e6f3ec;color:#1f6a49;border:1px solid #b9dfca}
   .btn-warn{background:#eaf3fc;color:#0f4c81;border:1px solid #bcd3e8}
+  .btn-err{background:#fbeceb;color:#c0392b;border:1px solid #efc3bf}
   .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
   .tab{cursor:pointer;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--mut);font-size:12.5px;font-weight:600}
   .tab.on{background:var(--brown);color:#fff;border-color:var(--brown)}
+  .banner{background:#fff8e1;border:1px solid #f0d78a;color:#7a4f01;border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:13px;display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .banner.show{display:flex}
   table{width:100%;border-collapse:collapse;font-size:13px}
-  th{text-align:left;color:var(--mut);font-weight:600;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  th{text-align:left;color:var(--mut);font-weight:600;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px}
   td{padding:10px 8px;border-bottom:1px solid #e8f0f8;vertical-align:top}
   tr:hover td{background:#f5faff}
   .no{font-weight:700;color:var(--gold-d)}
@@ -46,226 +50,223 @@
   .p-pack{color:#1d6fb8;border-color:#b9d8ee;background:#e8f2fb}
   .p-ship{color:#28527a;border-color:#bcd3e8;background:#e9f1f9}
   .p-done{color:#1f6a49;border-color:#b9dfca;background:#e6f3ec}
+  .p-cancel{color:#c0392b;border-color:#efc3bf;background:#fbeceb}
+  .ch-tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--soft);color:var(--gold-d);font-weight:700;margin-top:3px;border:1px solid var(--line)}
   .row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .modal{position:fixed;inset:0;background:#0f2238aa;display:none;place-items:center;padding:16px;z-index:50}
   .modal.on{display:grid}
-  .modal .box{background:#fff;border:1px solid var(--line);border-radius:20px;max-width:560px;width:100%;padding:22px;max-height:90vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.2)}
-  .kv{display:grid;grid-template-columns:110px 1fr;gap:7px 12px;font-size:13.5px;margin:12px 0}
+  .modal .box{background:#fff;border:1px solid var(--line);border-radius:20px;max-width:600px;width:100%;padding:22px;max-height:92vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.22)}
+  .kv{display:grid;grid-template-columns:125px 1fr;gap:7px 12px;font-size:13.5px;margin:12px 0}
   .kv b{color:var(--mut);font-weight:600}
+  .bukti-box{margin:10px 0;padding:12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);text-align:center}
+  .bukti-box img{max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+  /* Lightbox zoom bukti */
+  .lightbox{position:fixed;inset:0;background:rgba(8,18,30,.92);display:none;place-items:center;padding:20px;z-index:120;cursor:zoom-out}
+  .lightbox.on{display:grid}
+  .lightbox img{max-width:96vw;max-height:90vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#fff}
   /* ---------- PRODUK & FOTO ---------- */
-  .foto-item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);
-    border-radius:14px;margin-bottom:10px;background:var(--soft);flex-wrap:wrap}
-  .foto-thumb{width:64px;height:64px;border-radius:12px;overflow:hidden;flex:0 0 auto;
-    background:linear-gradient(135deg,#dce9f5,#eaf2fa);display:grid;place-items:center;
-    font-family:"Playfair Display",serif;font-size:22px;color:var(--gold-d);border:1px solid var(--line)}
+  .foto-item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:var(--soft);flex-wrap:wrap}
+  .foto-thumb{width:64px;height:64px;border-radius:12px;overflow:hidden;flex:0 0 auto;background:linear-gradient(135deg,#dce9f5,#eaf2fa);display:grid;place-items:center;font-family:"Playfair Display",serif;font-size:22px;color:var(--gold-d);border:1px solid var(--line)}
   .foto-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  .foto-info{flex:1;min-width:150px}
+  .foto-info{flex:1;min-width:190px}
   .foto-info b{display:block;font-size:13.5px}
-  .foto-info small{color:var(--mut);font-size:11.5px}
+  .foto-info small{color:var(--mut);font-size:11.5px;display:block;margin-top:2px}
   .foto-acts{display:flex;gap:6px;flex-wrap:wrap}
-  .foto-acts .btn{padding:8px 12px;font-size:12.5px}
+  .foto-acts .btn{padding:8px 12px;font-size:12px}
   .foto-acts input[type=file]{display:none}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#0f2b45;color:#fff;padding:12px 16px;border-radius:13px;font-size:14px;transition:.25s;z-index:99;max-width:92vw}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#0f2b45;color:#fff;padding:12px 16px;border-radius:13px;font-size:14px;transition:.25s;z-index:130;max-width:92vw}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.bad{background:var(--err)} .toast.good{background:var(--ok)}
   .empty{padding:28px;text-align:center;color:var(--mut);font-size:13px}
   .lock{max-width:360px;margin:70px auto;text-align:center}
   .lock input{width:100%;margin:12px 0}
-  .hint{font-size:12px;color:var(--mut)}
-
+  .hint{font-size:12px;color:var(--mut);margin-top:5px}
+  .codebox{background:#0f2238;color:#d6e9ff;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;word-break:break-all;margin-top:8px}
+  .spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:middle}
+  @keyframes sp{to{transform:rotate(360deg)}}
   /* ---------- DASHBOARD ---------- */
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
   @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
   .stat{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
   .stat::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--soft)}
   .stat .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
-  .stat .val{font-family:"Playfair Display",serif;font-size:28px;font-weight:700;margin-top:6px;position:relative}
+  .stat .val{font-family:"Playfair Display",serif;font-size:26px;font-weight:700;margin-top:6px;position:relative}
   .stat .sub{color:var(--mut);font-size:11.5px;margin-top:2px;position:relative}
   .stat.acc .val{color:var(--brown)}
   .stat.paid .val{color:var(--ok)}
   .stat.unpaid .val{color:#1d6fb8}
   .dashgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-bottom:18px}
   @media(max-width:900px){.dashgrid{grid-template-columns:1fr}}
-  .card h2{font-family:"Playfair Display",serif;font-size:17px;margin:0 0 14px;font-weight:600}
-  .hrow{display:grid;grid-template-columns:46px 1fr 66px;gap:10px;align-items:center;margin:9px 0;font-size:12.5px}
+  .card h2{font-family:"Playfair Display",serif;font-size:17px;margin:0 0 12px;font-weight:600}
+  .hrow{display:grid;grid-template-columns:180px 1fr 70px;gap:10px;align-items:center;margin:9px 0;font-size:12px}
+  @media(max-width:520px){.hrow{grid-template-columns:130px 1fr 62px}}
   .hbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden}
   .hbar i{display:block;height:100%;background:linear-gradient(90deg,#3b8ed6,var(--gold-d));border-radius:8px;min-width:2px;transition:width .5s}
-  .hrow .k{color:var(--mut);font-weight:700}
+  .hrow .k{color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hrow .v{text-align:right;font-weight:700}
   #map{height:330px;border-radius:14px;border:1px solid var(--line);background:#eef4fa}
   .maphint{font-size:11.5px;color:var(--mut);margin-top:8px}
-  .leaflet-popup-content-wrapper{background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
-  .leaflet-popup-tip{background:#fff}
-  .leaflet-popup-content{margin:10px 12px;font-size:12px;line-height:1.55}
-  .leaflet-control-attribution{background:#ffffffcc!important;color:#6b8299!important;font-size:10px}
-  /* =========================================================
-     AKSEN BATIK TIPIS (motif halus, dekoratif)
-     ========================================================= */
-  :root{
-    --batic-parang: repeating-linear-gradient(115deg,
-      rgba(29,111,184,.10) 0 1px, transparent 1px 7px);
-    --batic-kawung: radial-gradient(circle at 50% 50%,
-      rgba(29,111,184,.12) 0 2px, transparent 2.5px 7px);
-    --batic-kawung2: radial-gradient(circle at 0 0,
-      rgba(15,76,129,.09) 0 2px, transparent 2.5px 7px);
-    --batic-line: rgba(29,111,184,.16);
-  }
-
-  /* garis tipis emas di bawah topbar */
-  .nav{border-bottom:1px solid var(--line);position:relative}
-  .nav::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
-    background:linear-gradient(90deg,transparent,var(--batic-line) 12%,var(--batic-line) 88%,transparent)}
-
-  /* motif sangat halus di latar hero */
-  .hero{position:relative}
-  .hero::before{content:"";position:absolute;inset:-30px -40px;pointer-events:none;
-    background-image:var(--batic-parang),var(--batic-kawung);
-    background-size:auto,18px 18px;opacity:.55;
-    -webkit-mask-image:radial-gradient(120% 90% at 50% 20%,#000 0 35%,transparent 78%);
-            mask-image:radial-gradient(120% 90% at 50% 20%,#000 0 35%,transparent 78%);
-    z-index:-1}
-
-  /* garis batik tipis di card & panel */
-  .card{position:relative;overflow:hidden}
-  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
-    background-image:var(--batic-parang);opacity:.9;pointer-events:none}
-  .card::after{content:"";position:absolute;right:-30px;bottom:-30px;width:170px;height:170px;
-    border-radius:50%;pointer-events:none;opacity:.55;
-    background-image:var(--batic-kawung2);background-size:16px 16px;
-    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0 45%,transparent 78%);
-            mask-image:radial-gradient(circle at 50% 50%,#000 0 45%,transparent 78%)}
-
-  /* garis tipis di section-head */
-  .section-head h2{position:relative;padding-bottom:8px}
-  .section-head h2::after{content:"";position:absolute;left:0;bottom:0;width:46px;height:2px;
-    background-image:var(--batic-parang);opacity:.9}
-
-  /* garis tipis di footer */
-  footer{position:relative}
-  footer::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;
-    background-image:var(--batic-parang);opacity:.75}
-
-  /* aksen tipis pada step-tag & badge hero */
-  .step-tag span{box-shadow:0 0 0 1px rgba(29,111,184,.35), 0 0 0 4px rgba(29,111,184,.10)}
-  .art .badge{border-top:2px solid var(--batic-line)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
+  <!-- LOGIN -->
   <div id="lockView" class="card lock" style="display:none">
     <img src="assets/logo.png" alt="Logo DWP BMKG" style="width:72px;height:72px;border-radius:50%;background:#fff;border:1px solid var(--line);padding:4px;object-fit:contain;margin:0 auto 10px;display:block">
     <div class="serif" style="font-size:20px;font-weight:600">🔒 Admin</div>
     <p class="mut">Masukkan token admin untuk melanjutkan.</p>
     <input id="tokenInput" type="password" placeholder="Token admin">
-    <button class="btn btn-primary" id="btnUnlock" style="width:100%">Buka</button>
+    <button class="btn btn-primary" id="btnUnlock" style="width:100%;justify-content:center">Buka</button>
     <p class="hint" id="lockErr" style="color:var(--err)"></p>
   </div>
 
+  <!-- APP -->
   <div id="appView" style="display:none">
     <div class="top">
       <div style="display:flex;align-items:center;gap:12px">
         <img src="assets/logo.png" alt="Logo DWP BMKG" style="width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid var(--line);padding:3px;object-fit:contain;flex:0 0 auto">
         <div>
-        <h1>Admin — Official Batik BMKG</h1>
-        <div class="mut">Dashboard penjualan &amp; kelola pesanan: pembayaran → packing → kirim</div>
+          <h1>Admin — Official Batik BMKG</h1>
+          <div class="mut">Database 100% Google Sheet · kelola pesanan, stok &amp; bukti bayar</div>
         </div>
       </div>
       <div class="bar" style="margin:0">
-        <button class="btn btn-ghost btn-sm" id="tabDash">📊 Dashboard</button>
-        <button class="btn btn-ghost btn-sm" id="tabFoto">Produk &amp; Foto</button>
-            <button class="btn btn-ghost btn-sm" id="tabSet">⚙️ Pengaturan</button>
+        <button class="btn btn-ghost btn-sm active" id="tabDash">📊 Dashboard</button>
+        <button class="btn btn-ghost btn-sm" id="tabFoto">🛍️ Produk &amp; Foto</button>
+        <button class="btn btn-ghost btn-sm" id="tabSet">⚙️ Pengaturan</button>
+        <a class="btn btn-ghost btn-sm" id="btnOpenSheet" href="#" target="_blank" rel="noopener" style="display:none">📑 Buka Sheet</a>
         <button class="btn btn-ghost btn-sm" id="btnRefresh">↻ Muat ulang</button>
         <a class="btn btn-ghost btn-sm" href="index.html">→ Halaman pemesan</a>
       </div>
     </div>
 
-    <!-- ========== DASHBOARD ========== -->
+    <div class="banner" id="cfgBanner">
+      <span id="cfgBannerText">Google Sheet belum dihubungkan. Tempel URL Web App Apps Script (/exec) di tab <b>Pengaturan</b>.</span>
+      <button class="btn btn-primary btn-sm" id="btnBannerSet">Buka Pengaturan</button>
+    </div>
+
+    <!-- ========== TAB 1: DASHBOARD & DAFTAR PESANAN ========== -->
     <div id="viewDash">
-    <div class="stats" id="stats">
-      <div class="stat acc"><div class="lbl">Total Terjual</div><div class="val" id="stPcs">0</div><div class="sub">pcs batik</div></div>
-      <div class="stat paid"><div class="lbl">Uang Masuk (Lunas)</div><div class="val" id="stPaid">Rp 0</div><div class="sub" id="stPaidSub">dari pesanan lunas</div></div>
-      <div class="stat unpaid"><div class="lbl">Belum Lunas</div><div class="val" id="stUnpaid">Rp 0</div><div class="sub" id="stUnpaidSub">menunggu pembayaran</div></div>
-      <div class="stat"><div class="lbl">Total Nilai Penjualan</div><div class="val" id="stAll">Rp 0</div><div class="sub" id="stAllSub">semua pesanan</div></div>
+      <div class="stats">
+        <div class="stat acc"><div class="lbl">Total Terjual</div><div class="val" id="stPcs">0</div><div class="sub" id="stPcsSub">pcs batik</div></div>
+        <div class="stat paid"><div class="lbl">Uang Masuk (Lunas)</div><div class="val" id="stPaid">Rp 0</div><div class="sub" id="stPaidSub">dari pesanan lunas</div></div>
+        <div class="stat unpaid"><div class="lbl">Belum Lunas</div><div class="val" id="stUnpaid">Rp 0</div><div class="sub" id="stUnpaidSub">menunggu pembayaran</div></div>
+        <div class="stat"><div class="lbl">Total Nilai Penjualan</div><div class="val" id="stAll">Rp 0</div><div class="sub" id="stAllSub">semua pesanan aktif</div></div>
+      </div>
+
+      <div class="dashgrid">
+        <div class="card" style="margin-bottom:0">
+          <h2>📊 Penjualan per Produk</h2>
+          <div id="sizeChart"></div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <h2>🗺️ Peta Sebaran Pembeli</h2>
+          <div id="map"></div>
+          <div class="maphint" id="mapHint">Memuat peta…</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <h2>🧾 Daftar Pesanan</h2>
+        <div class="bar">
+          <input id="q" placeholder="Cari nama / no. pesanan / resi / kota / bank…" style="flex:1;min-width:200px">
+          <select id="filterChannel">
+            <option value="">Semua channel</option>
+            <option>Web</option>
+            <option>Toko DWP</option>
+            <option>Event HUT DWP</option>
+            <option>WhatsApp</option>
+            <option>Lainnya</option>
+          </select>
+          <select id="filter">
+            <option value="">Semua status</option>
+            <option>Menunggu Pembayaran</option>
+            <option>Bukti Terkirim</option>
+            <option>Diproses (Packing)</option>
+            <option>Dikirim</option>
+            <option>Selesai</option>
+            <option>Batal</option>
+          </select>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div style="overflow:auto">
+          <table>
+            <thead><tr>
+              <th>No. Pesanan</th><th>Nama Pemesan</th><th>Produk</th><th>Total</th>
+              <th>Bukti</th><th>Status</th><th>No. Resi</th><th>Aksi</th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="empty" style="display:none">Belum ada pesanan.</div>
+      </div>
     </div>
 
-    <div class="dashgrid">
-      <div class="card">
-        <h2>📊 Penjualan per Produk</h2>
-        <div id="sizeChart"></div>
-      </div>
-      <div class="card">
-        <h2>🗺️ Peta Sebaran Pembeli</h2>
-        <div id="map"></div>
-        <div class="maphint" id="mapHint">Memuat peta…</div>
-      </div>
-    </div>
-
-
-    <!-- ========== PRODUK & FOTO ========== -->
+    <!-- ========== TAB 2: PRODUK & FOTO (SIBLING, BUKAN DI DALAM viewDash!) ========== -->
     <div id="viewFoto" style="display:none">
       <div class="card">
-        <h2>Produk &amp; Foto</h2>
-        <p class="mut" style="margin-top:-6px">Upload foto produk. Foto disimpan lewat Worker lalu link-nya dicatat di sheet <b>Produk</b>. Foto ini muncul di katalog halaman pemesan.</p>
-        <div class="hint" style="margin-bottom:12px">Produk bertanda <b>Baju Batik</b> akan punya pilihan ukuran <b>S / M / L / XL / XXL</b> saat dibeli. Produk kain, jilbab, bisban tidak memakai ukuran.</div>
+        <h2>🛍️ Produk, Stok &amp; Foto</h2>
+        <p class="mut" style="margin-top:-6px">Data langsung tersinkron dari tab <b>ProdukStok</b>. Foto produk disimpan langsung di dalam Google Sheet (tab <b>BuktiBayar</b> + thumbnail di kolom <b>Gambar</b>), tanpa Google Drive.</p>
+        <div class="hint" style="margin-bottom:12px">Produk bertanda <b>Baju Batik</b> menampilkan pilihan ukuran <b>S / M / L / XL / XXL</b> saat dibeli. Kolom <b>Stok Awal</b> kosong berarti stok tidak dibatasi.</div>
         <div id="fotoList"></div>
         <div class="hint" id="fotoMsg" style="margin-top:10px"></div>
       </div>
     </div>
-    <!-- ========== PENGATURAN ========== -->
+
+    <!-- ========== TAB 3: PENGATURAN (SIBLING, BUKAN DI DALAM viewDash!) ========== -->
     <div id="viewSettings" style="display:none">
-      <div class="card" style="max-width:620px;margin:0 auto">
-        <h2>⚙️ Pengaturan Toko</h2>
-        <p class="mut" style="margin-top:-6px">Disimpan di sheet <b>Pengaturan</b> Google Sheet — bisa diubah kapan saja tanpa edit file.</p>
-        <label for="setWa" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Nomor WhatsApp Admin</label>
+      <div class="card" style="max-width:680px;margin:0 auto">
+        <h2>⚙️ Koneksi Google Sheet &amp; Pengaturan Toko</h2>
+        <p class="mut" style="margin-top:-6px">Untuk serah terima: cukup tempel URL Web App hasil deploy <b>Code.gs</b> di bawah untuk langsung menghubungkan &amp; menguji halaman Admin.</p>
+
+        <label for="setWebApp" style="display:block;font-size:12.5px;font-weight:700;color:var(--gold-d);margin:14px 0 6px">🔗 URL Web App Apps Script (diakhiri /exec)</label>
+        <input id="setWebApp" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%">
+        <div class="row-actions" style="margin-top:8px">
+          <button class="btn btn-primary btn-sm" id="btnSaveUrl">Simpan &amp; Hubungkan</button>
+          <button class="btn btn-ghost btn-sm" id="btnResetUrl">Pakai URL config.js</button>
+          <button class="btn btn-ghost btn-sm" id="btnTestSet">🔌 Tes koneksi</button>
+        </div>
+        <div class="hint" id="urlStatus"></div>
+        <div class="codebox" id="configSnippet" style="display:none"></div>
+        <div class="hint">Agar URL ini juga aktif otomatis bagi <b>semua pembeli</b> di Vercel, salin baris di atas ke file <code>config.js</code> lalu redeploy.</div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+
+        <label for="setWa" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:10px 0 6px">Nomor WhatsApp Admin</label>
         <input id="setWa" placeholder="6281234567890" style="width:100%">
-        <div class="hint">Format 628xxxxxxxxxx (tanpa + dan tanpa spasi). Setelah dibeli, tombol <b>Kirim Notifikasi ke Admin via WhatsApp</b> muncul di halaman pemesan.</div>
 
-        <label for="setSheet" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Link Google Sheet (untuk ditampilkan)</label>
+        <label for="setBank" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:14px 0 6px">Info Rekening / QRIS Pembayaran</label>
+        <input id="setBank" placeholder="Contoh: BCA 1234567890 a.n. DWP BMKG / Mandiri ..." style="width:100%">
+
+        <label for="setSheet" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:14px 0 6px">Link Google Sheet (khusus Admin — tombol Buka Sheet)</label>
         <input id="setSheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" style="width:100%">
-        <div class="hint">Tempel link sheet milikmu. Kalau diisi, halaman pemesan menampilkan tombol <b>Lihat Google Sheet</b>.</div>
+        <div class="hint">Hanya tampil di halaman Admin ini, <b>tidak</b> ditampilkan ke pembeli.</div>
 
-        <label for="setHarga" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Harga per pcs (Rp)</label>
-        <input id="setHarga" type="number" min="0" step="1000" style="width:100%">
+        <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;margin-top:14px">
+          <div>
+            <label for="setBonusKode" style="display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px">Kode Promo Bonus</label>
+            <input id="setBonusKode" placeholder="BATIK BMKG-3M" style="width:100%">
+          </div>
+          <div>
+            <label for="setBonusMin" style="display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px">Minimal Qty</label>
+            <input id="setBonusMin" type="number" min="0" style="width:100%">
+          </div>
+          <div>
+            <label for="setBonusQty" style="display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:4px">Bonus (pcs)</label>
+            <input id="setBonusQty" type="number" min="0" style="width:100%">
+          </div>
+        </div>
 
-        <label for="setCatatan" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:16px 0 6px">Catatan halaman</label>
-        <input id="setCatatan" placeholder="mis. Hubungi admin untuk info stok" style="width:100%">
+        <label for="setCatatan" style="display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:14px 0 6px">Catatan Toko</label>
+        <input id="setCatatan" placeholder="mis. Beli >= 10 pcs gratis bonus 1 pcs" style="width:100%">
 
         <div class="row-actions" style="margin-top:18px">
-          <button class="btn btn-primary" id="btnSaveSet">💾 Simpan Pengaturan</button>
+          <button class="btn btn-primary" id="btnSaveSet">💾 Simpan ke Google Sheet</button>
           <button class="btn btn-ghost" id="btnReloadSet">↻ Muat ulang</button>
-          <button class="btn btn-ghost" id="btnTestSet">🔌 Tes koneksi</button>
         </div>
         <div class="hint" id="setMsg" style="margin-top:10px"></div>
       </div>
-    </div>
-
-    <!-- ========== DAFTAR PESANAN ========== -->
-    <div class="card">
-      <h2>🧾 Daftar Pesanan</h2>
-      <div class="bar">
-        <input id="q" placeholder="Cari nama / no. pesanan / resi / kota…" style="flex:1;min-width:200px">
-        <select id="filter">
-          <option value="">Semua status</option>
-          <option>Menunggu Pembayaran</option>
-          <option>Bukti Terkirim</option>
-          <option>Diproses (Packing)</option>
-          <option>Dikirim</option>
-          <option>Selesai</option>
-        </select>
-      </div>
-      <div class="tabs" id="tabs"></div>
-      <div style="overflow:auto">
-        <table>
-          <thead><tr>
-            <th>No. Pesanan</th><th>Nama Pemesan</th><th>Produk</th><th>Total</th>
-            <th>Status</th><th>No. Resi</th><th>Aksi</th>
-          </tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-      </div>
-      <div class="empty" id="empty" style="display:none">Belum ada pesanan.</div>
-    </div>
     </div>
   </div>
 </div>
@@ -278,20 +279,28 @@
       <button class="btn btn-ghost btn-sm" id="mClose">✕</button>
     </div>
     <div class="kv" id="mKv"></div>
-    <div id="mBukti" style="margin:8px 0"></div>
+    <div class="bukti-box" id="mBukti"></div>
 
     <label class="mut" style="font-weight:600">No. Resi Pengiriman</label>
     <input id="mResi" placeholder="Contoh: JP1234567890" style="width:100%;margin:5px 0 8px">
     <label class="mut" style="font-weight:600">Kurir / Ekspedisi</label>
-    <input id="mKurir" placeholder="JNE / J&T / SiCepat / Pos" style="width:100%;margin:5px 0 10px">
+    <input id="mKurir" placeholder="JNE / J&T / SiCepat / Pos" style="width:100%;margin:5px 0 8px">
+    <label class="mut" style="font-weight:600">Keterangan Admin</label>
+    <input id="mKet" placeholder="Opsional: catatan verifikasi mutasi / pengiriman" style="width:100%;margin:5px 0 10px">
 
     <div class="row-actions">
       <button class="btn btn-warn btn-sm" id="btnPack">Tandai Dipacking</button>
       <button class="btn btn-ok btn-sm" id="btnShip">Tandai Dikirim</button>
       <button class="btn btn-primary btn-sm" id="btnDone">Tandai Selesai</button>
+      <button class="btn btn-err btn-sm" id="btnCancel">Batalkan</button>
     </div>
-    <p class="hint" style="margin-top:8px">Status tersimpan ke Google Sheet secara langsung.</p>
+    <p class="hint" style="margin-top:8px">Status otomatis disinkronkan ke tab <b>Pesanan</b> &amp; <b>TransaksiDetail</b> (jika dibatalkan, stok otomatis kembali!).</p>
   </div>
+</div>
+
+<!-- LIGHTBOX ZOOM BUKTI -->
+<div class="lightbox" id="imgLightbox">
+  <img id="lightboxImg" src="" alt="Bukti bayar ukuran penuh">
 </div>
 
 <div class="toast" id="toast"></div>
