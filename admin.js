@@ -1,10 +1,9 @@
 /* =========================================================
    ADMIN — Official Batik BMKG
-   100% Google Sheet (tanpa Google Drive & tanpa Cloudflare Worker!)
-   - Dashboard penjualan, channel, grafik produk & peta sebaran pembeli
-   - Ambil foto bukti tajam on-demand via aksi "getBukti" + lightbox zoom
-   - Upload foto produk langsung ke tab BuktiBayar + CellImage di ProdukStok
-   - Simpan override WEB_APP_URL di browser untuk kemudahan serah terima
+   - Sidebar layout profesional + font tabular-nums
+   - Pagination Daftar Pesanan (10 / 25 / 50 / Semua)
+   - Embed Google Sheet langsung di dalam panel admin (Mode Rapi / Edit)
+   - 100% Google Sheet (bukti bayar tajam via getBukti + lightbox zoom)
    ========================================================= */
 (function () {
   "use strict";
@@ -14,6 +13,8 @@
 
   const TOKEN_KEY = "batik_admin_token";
   const URL_KEY = "batik_webapp_url";
+  const SHEET_KEY = "batik_sheet_link";
+
   function getToken() { return localStorage.getItem(TOKEN_KEY) || ""; }
   function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
 
@@ -23,15 +24,32 @@
     return String(C.WEB_APP_URL || "").trim();
   }
 
+  function getSheetUrl() {
+    return String(localStorage.getItem(SHEET_KEY) || "").trim();
+  }
+  function setSheetUrl(u) {
+    const clean = String(u || "").trim();
+    if (clean) localStorage.setItem(SHEET_KEY, clean);
+    else localStorage.removeItem(SHEET_KEY);
+  }
+
   function cekKonfigurasi() {
     const url = getWebAppUrl();
     if (!url || url.indexOf("GANTI_DENGAN_URL") !== -1) {
-      return "URL Web App Apps Script belum diisi. Tempel URL /exec di tab Pengaturan.";
+      return "URL Web App Apps Script belum diisi. Tempel URL /exec di menu Pengaturan & Koneksi.";
     }
     if (url.indexOf("/exec") === -1) {
       return "URL Web App harus diakhiri /exec (bukan /dev).";
     }
     return "";
+  }
+
+  function setConnStatus(ok, text) {
+    const pill = $("connPill");
+    if (!pill) return;
+    pill.className = "status-dot " + (ok ? "ok" : "warn");
+    const lbl = pill.querySelector(".st-label");
+    if (lbl) lbl.textContent = text || (ok ? "Terhubung" : "Belum terhubung");
   }
 
   function updateBanner() {
@@ -41,6 +59,7 @@
     if (m) {
       $("cfgBannerText").innerHTML = "⚠️ " + esc(m);
       b.classList.add("show");
+      setConnStatus(false, "Belum terhubung");
     } else {
       b.classList.remove("show");
     }
@@ -50,7 +69,7 @@
   async function api(payload, urlOverride) {
     const url = urlOverride || getWebAppUrl();
     if (!url || url.indexOf("GANTI_DENGAN_URL") !== -1) {
-      throw new Error("URL Web App Apps Script belum diisi. Buka tab Pengaturan untuk menempel URL /exec.");
+      throw new Error("URL Web App Apps Script belum diisi. Buka menu Pengaturan & Koneksi.");
     }
     if (url.indexOf("/exec") === -1) {
       throw new Error("URL Web App harus diakhiri /exec (bukan /dev).");
@@ -142,6 +161,10 @@
   /* ---------- state ---------- */
   let rows = [];
   let aktif = null;
+  let curPage = 1;
+  let perPage = 10;
+  let sheetMode = "preview"; // "preview" | "edit"
+  let activeView = "dash";
 
   const STATUS_ORDER = [
     "Menunggu Pembayaran", "Bukti Terkirim", "Diproses (Packing)", "Dikirim", "Selesai", "Batal"
@@ -231,6 +254,7 @@
     $("stUnpaidSub").textContent = "menunggu pembayaran";
     $("stAll").textContent = rp(st.totalSemua);
     $("stAllSub").textContent = "termasuk kode unik";
+    if ($("navCountOrders")) $("navCountOrders").textContent = rows.length;
 
     const keys = Object.keys(st.perProduk).sort((a, b) => st.perProduk[b] - st.perProduk[a]);
     const max = Math.max.apply(null, keys.map((k) => st.perProduk[k]).concat([1]));
@@ -239,7 +263,7 @@
           const v = st.perProduk[k];
           return '<div class="hrow"><div class="k" title="' + esc(k) + '">' + esc(k) + '</div>' +
             '<div class="hbar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></div>' +
-            '<div class="v">' + v + ' pcs</div></div>';
+            '<div class="v">' + v.toLocaleString("id-ID") + ' pcs</div></div>';
         }).join("")
       : '<div class="empty">Belum ada penjualan.</div>';
 
@@ -301,7 +325,7 @@
         found++;
         const m = L.circleMarker([geo.lat, geo.lon], {
           radius: 7 + Math.min(18, data.pcs * 0.45),
-          color: "#0f4c81", weight: 2, fillColor: "#1d6fb8", fillOpacity: 0.45
+          color: "#0f4c81", weight: 2, fillColor: "#1d6fb8", fillOpacity: 0.42
         });
         m.bindPopup(
           "<b>" + esc(kota) + "</b><br>" +
@@ -313,13 +337,13 @@
     }
     if (found && markerLayer.getLayers().length) {
       map.fitBounds(L.featureGroup(markerLayer.getLayers()).getBounds().pad(0.25), { maxZoom: 11 });
-      $("mapHint").textContent = found + " kota terpetakan" + (fetched ? " (cache tersimpan agar muat cepat berikutnya)." : ".");
+      $("mapHint").textContent = found + " kota terpetakan" + (fetched ? " (cache tersimpan)." : ".");
     } else {
       $("mapHint").textContent = "Kota belum ditemukan di peta.";
     }
   }
 
-  /* ---------- tabs & tabel ---------- */
+  /* ---------- tabs, filter & pagination ---------- */
   function renderTabs() {
     const aktifTab = $("filter").value || "";
     const counts = {};
@@ -327,53 +351,177 @@
     const wrap = $("tabs");
     wrap.innerHTML = "";
     const all = document.createElement("button");
+    all.type = "button";
     all.className = "tab" + (aktifTab === "" ? " on" : "");
     all.textContent = "Semua (" + rows.length + ")";
-    all.onclick = () => { $("filter").value = ""; renderTabs(); render(); };
+    all.onclick = () => { $("filter").value = ""; curPage = 1; renderTabs(); render(); };
     wrap.appendChild(all);
     STATUS_ORDER.forEach((s) => {
       const b = document.createElement("button");
+      b.type = "button";
       b.className = "tab" + (aktifTab === s ? " on" : "");
       b.textContent = s + " (" + (counts[s] || 0) + ")";
-      b.onclick = () => { $("filter").value = s; renderTabs(); render(); };
+      b.onclick = () => { $("filter").value = s; curPage = 1; renderTabs(); render(); };
       wrap.appendChild(b);
     });
   }
 
-  function render() {
-    const q = $("q").value.toLowerCase();
+  function filteredRows() {
+    const q = $("q").value.trim().toLowerCase();
     const f = $("filter").value;
     const ch = $("filterChannel") ? $("filterChannel").value : "";
-    const list = rows.filter((r) => {
+    return rows.filter((r) => {
       if (f && r.status !== f) return false;
       if (ch && r.channel !== ch) return false;
       if (!q) return true;
       return (r.nama + " " + r.no + " " + r.resi + " " + r.hp + " " + r.alamat + " " + r.kota + " " + r.bank_tf + " " + r.nama_tf).toLowerCase().indexOf(q) >= 0;
     });
+  }
+
+  function renderPager(total) {
+    const info = $("pagerInfo");
+    const box = $("pagerPages");
+    if (!info || !box) return;
+
+    if (total === 0) {
+      info.textContent = "Menampilkan 0–0 dari 0 pesanan";
+      box.innerHTML = "";
+      return;
+    }
+
+    if (perPage === 0) {
+      info.textContent = "Menampilkan 1–" + total + " dari " + total + " pesanan";
+      box.innerHTML = "";
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    if (curPage > totalPages) curPage = totalPages;
+    const start = (curPage - 1) * perPage + 1;
+    const end = Math.min(total, curPage * perPage);
+    info.textContent = "Menampilkan " + start + "–" + end + " dari " + total + " pesanan";
+
+    box.innerHTML = "";
+    const addBtn = (label, page, disabled, active, title) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pg-btn" + (active ? " on" : "");
+      b.textContent = label;
+      b.disabled = !!disabled;
+      if (title) b.title = title;
+      b.onclick = () => { curPage = page; render(); };
+      box.appendChild(b);
+    };
+
+    addBtn("«", 1, curPage <= 1, false, "Halaman pertama");
+    addBtn("‹", curPage - 1, curPage <= 1, false, "Sebelumnya");
+
+    // Smart page range with ellipsis
+    const pages = new Set([1, totalPages, curPage - 1, curPage, curPage + 1]);
+    const sorted = Array.from(pages).filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+    let prev = 0;
+    sorted.forEach((p) => {
+      if (prev && p - prev > 1) {
+        const dot = document.createElement("span");
+        dot.className = "pg-dots";
+        dot.textContent = "…";
+        box.appendChild(dot);
+      }
+      addBtn(String(p), p, false, p === curPage);
+      prev = p;
+    });
+
+    addBtn("›", curPage + 1, curPage >= totalPages, false, "Berikutnya");
+    addBtn("»", totalPages, curPage >= totalPages, false, "Halaman terakhir");
+  }
+
+  function render() {
+    const list = filteredRows();
+    if ($("ordersMeta")) $("ordersMeta").textContent = list.length + " transaksi";
 
     const tb = $("tbody");
     tb.innerHTML = "";
     $("empty").style.display = list.length ? "none" : "block";
 
-    list.forEach((r) => {
+    const total = list.length;
+    if (perPage > 0) {
+      const maxP = Math.max(1, Math.ceil(total / perPage));
+      if (curPage > maxP) curPage = maxP;
+    } else {
+      curPage = 1;
+    }
+
+    const slice = perPage > 0
+      ? list.slice((curPage - 1) * perPage, curPage * perPage)
+      : list;
+
+    slice.forEach((r) => {
       const tr = document.createElement("tr");
       const bonusTxt = r.bonus ? " (+" + r.bonus + " bonus)" : "";
       const buktiBadge = r.ada_bukti
         ? '<span class="pill p-paid">✓ Ada</span>'
         : '<span class="mut">—</span>';
       tr.innerHTML =
-        '<td><span class="no">' + esc(r.no) + '</span><div class="mut" style="font-size:11px">' + esc(r.waktu) + '</div><span class="ch-tag">' + esc(r.channel || "Web") + '</span></td>' +
-        '<td><b>' + esc(r.nama) + '</b><div class="mut" style="font-size:11px">' + esc(r.hp || r.kota || "-") + '</div></td>' +
-        '<td style="max-width:260px">' + esc(r.detail || r.ukuran) + '<div class="mut" style="font-size:11px">' + r.pcs + ' pcs' + bonusTxt + '</div></td>' +
-        '<td><b>' + rp(r.total) + '</b>' + (r.bank_tf ? '<div class="mut" style="font-size:11px">' + esc(r.bank_tf) + '</div>' : '') + '</td>' +
+        '<td><div class="no">' + esc(r.no) + '</div><div class="mut num" style="font-size:11.5px">' + esc(r.waktu) + '</div><span class="ch-tag">' + esc(r.channel || "Web") + '</span></td>' +
+        '<td><div style="font-weight:600">' + esc(r.nama) + '</div><div class="mut num" style="font-size:11.5px">' + esc(r.hp || r.kota || "-") + '</div></td>' +
+        '<td style="max-width:270px"><div>' + esc(r.detail || r.ukuran) + '</div><div class="mut num" style="font-size:11.5px">' + r.pcs + ' pcs' + bonusTxt + '</div></td>' +
+        '<td><div class="money">' + rp(r.total) + '</div>' + (r.bank_tf ? '<div class="mut" style="font-size:11.5px">' + esc(r.bank_tf) + '</div>' : '') + '</td>' +
         '<td>' + buktiBadge + '</td>' +
         '<td><span class="pill ' + pillClass(r.status) + '">' + esc(r.status) + '</span></td>' +
-        '<td>' + (r.resi ? esc(r.resi) + '<div class="mut" style="font-size:11px">' + esc(r.kurir) + '</div>' : '<span class="mut">' + esc(r.metode || "—") + '</span>') + '</td>' +
-        '<td><button class="btn btn-ghost btn-sm">Kelola</button></td>';
+        '<td>' + (r.resi ? '<div class="mono" style="font-size:12px">' + esc(r.resi) + '</div><div class="mut" style="font-size:11.5px">' + esc(r.kurir) + '</div>' : '<span class="mut">' + esc(r.metode || "—") + '</span>') + '</td>' +
+        '<td><button class="btn btn-ghost btn-sm" type="button">Kelola</button></td>';
       tr.querySelector("button").onclick = () => bukaModal(r);
       tb.appendChild(tr);
     });
+
+    renderPager(total);
   }
+
+  /* ---------- embed Google Sheet ---------- */
+  function extractSheetId(url) {
+    const m = String(url || "").match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+    return m ? m[1] : "";
+  }
+
+  function buildEmbedUrl(rawUrl, mode) {
+    const id = extractSheetId(rawUrl);
+    if (!id) return "";
+    if (mode === "edit") return "https://docs.google.com/spreadsheets/d/" + id + "/edit?rm=minimal";
+    return "https://docs.google.com/spreadsheets/d/" + id + "/preview?widget=true&headers=false";
+  }
+
+  function renderSheetEmbed(forceReload) {
+    const raw = getSheetUrl();
+    const frame = $("sheetFrame");
+    const empty = $("sheetEmpty");
+    const ext = $("btnSheetExt");
+    if (!frame || !empty) return;
+
+    $("btnSheetPreview").className = "btn btn-sm " + (sheetMode === "preview" ? "btn-primary" : "btn-ghost");
+    $("btnSheetEdit").className = "btn btn-sm " + (sheetMode === "edit" ? "btn-primary" : "btn-ghost");
+
+    const embedUrl = buildEmbedUrl(raw, sheetMode);
+    if (!embedUrl) {
+      frame.style.display = "none";
+      frame.src = "about:blank";
+      empty.style.display = "grid";
+      if (ext) ext.style.display = "none";
+      return;
+    }
+
+    empty.style.display = "none";
+    frame.style.display = "block";
+    if (ext) { ext.href = raw; ext.style.display = "inline-flex"; }
+    if (forceReload || frame.getAttribute("data-src") !== embedUrl) {
+      frame.setAttribute("data-src", embedUrl);
+      frame.src = embedUrl;
+    }
+  }
+
+  $("btnSheetPreview").onclick = () => { sheetMode = "preview"; renderSheetEmbed(true); };
+  $("btnSheetEdit").onclick = () => { sheetMode = "edit"; renderSheetEmbed(true); };
+  $("btnSheetReload").onclick = () => renderSheetEmbed(true);
+  $("btnGoSetFromSheet").onclick = () => { showView("set"); muatPengaturan(); };
 
   /* ---------- lightbox zoom ---------- */
   const lb = $("imgLightbox"), lbImg = $("lightboxImg");
@@ -384,21 +532,21 @@
     lb.classList.add("on");
   }
 
-  /* ---------- modal detail + ambil foto bukti tajam ---------- */
+  /* ---------- modal detail + bukti tajam ---------- */
   async function bukaModal(r) {
     aktif = r;
-    $("mTitle").textContent = r.no + " (" + (r.channel || "Web") + ")";
+    $("mTitle").textContent = r.no + " · " + (r.channel || "Web");
     const lk = lokasiPesanan(r);
     const totalLine = rp(r.total) +
       (r.kode_unik ? " (subtotal " + rp(r.subtotal) + " + unik " + rp(r.kode_unik) + ")" : "");
     $("mKv").innerHTML =
       '<b>Nama</b><span>' + esc(r.nama) + '</span>' +
-      '<b>No. HP</b><span>' + (esc(r.hp) || '—') + '</span>' +
+      '<b>No. HP</b><span class="mono">' + (esc(r.hp) || '—') + '</span>' +
       '<b>Alamat</b><span>' + esc(r.alamat) + '</span>' +
       '<b>Kota / Kirim</b><span>' + esc(lk.kota || "—") + (r.metode ? ' · ' + esc(r.metode) : '') + '</span>' +
       (lk.lat ? '<b>Koordinat</b><span><a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#0f4c81;font-weight:600">Buka Google Maps ↗</a></span>' : '') +
       '<b>Produk</b><span>' + esc(r.detail || r.ukuran) + ' (' + r.pcs + ' pcs' + (r.bonus ? ' + ' + r.bonus + ' bonus' : '') + ')</span>' +
-      '<b>Total Bayar</b><span><b>' + totalLine + '</b></span>' +
+      '<b>Total Bayar</b><span class="money">' + totalLine + '</span>' +
       '<b>Transfer</b><span>' + (esc(r.nama_tf) || '—') + (r.bank_tf ? ' · <b>' + esc(r.bank_tf) + '</b>' : '') + '</span>' +
       '<b>Catatan</b><span>' + (esc(r.catatan) || '—') + '</span>' +
       '<b>Status</b><span><span class="pill ' + pillClass(r.status) + '">' + esc(r.status) + '</span></span>';
@@ -409,9 +557,7 @@
 
     const mb = $("mBukti");
     if (r.bukti) {
-      mb.innerHTML =
-        '<img src="' + esc(r.bukti) + '" alt="Bukti bayar">' +
-        '<div class="hint">Klik gambar untuk perbesar</div>';
+      mb.innerHTML = '<img src="' + esc(r.bukti) + '" alt="Bukti bayar"><div class="hint">Klik gambar untuk perbesar</div>';
       mb.querySelector("img").onclick = () => bukaLightbox(r.bukti);
     } else if (r.ada_bukti) {
       mb.innerHTML = '<div class="mut"><span class="spinner"></span> Memuat foto bukti tajam dari Google Sheet…</div>';
@@ -421,7 +567,6 @@
 
     $("modal").classList.add("on");
 
-    // Tarik versi tajam dari tab BuktiBayar secara on-demand
     if (!r.bukti && r.ada_bukti) {
       const noAktif = r.no;
       try {
@@ -431,8 +576,8 @@
           mb.innerHTML =
             '<img src="' + out.data_url + '" alt="Bukti bayar">' +
             '<div class="row-actions" style="justify-content:center;margin-top:8px">' +
-              '<button type="button" class="btn btn-ghost btn-sm" id="btnZoomBukti">🔍 Perbesar</button>' +
-              '<a class="btn btn-ghost btn-sm" href="' + out.data_url + '" download="' + esc(out.nama_file || (noAktif + ".jpg")) + '">⬇ Unduh</a>' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="btnZoomBukti">Perbesar</button>' +
+              '<a class="btn btn-ghost btn-sm" href="' + out.data_url + '" download="' + esc(out.nama_file || (noAktif + ".jpg")) + '">Unduh</a>' +
             '</div>';
           mb.querySelector("img").onclick = () => bukaLightbox(out.data_url);
           const bz = $("btnZoomBukti");
@@ -481,7 +626,7 @@
     simpanUpdate("Batal");
   };
 
-  /* ---------- PRODUK, STOK & FOTO (100% Google Sheet) ---------- */
+  /* ---------- PRODUK, STOK & FOTO ---------- */
   function buatFotoItem(p, box, reload) {
     const item = document.createElement("div");
     item.className = "foto-item";
@@ -505,8 +650,8 @@
     info.className = "foto-info";
     info.innerHTML =
       '<b>' + esc(p.nama || p.kode) + '</b>' +
-      '<small>' + esc(p.kode || "") + ' &middot; <b>' + rp(p.harga) + '</b></small>' +
-      '<small>' + stokTxt + ' &middot; Tipe: <b>' + (baju ? "Baju (S–XXL)" : "Kain / lainnya") + '</b></small>';
+      '<small><span class="mono">' + esc(p.kode || "") + '</span> · <b>' + rp(p.harga) + '</b></small>' +
+      '<small>' + stokTxt + ' · Tipe: <b>' + (baju ? "Baju (S–XXL)" : "Kain / lainnya") + '</b></small>';
 
     const acts = document.createElement("div");
     acts.className = "foto-acts";
@@ -515,14 +660,14 @@
     input.type = "file"; input.accept = "image/*";
 
     const btnUp = document.createElement("button");
-    btnUp.type = "button"; btnUp.className = "btn btn-primary"; btnUp.textContent = "Upload Foto";
+    btnUp.type = "button"; btnUp.className = "btn btn-primary btn-sm"; btnUp.textContent = "Upload Foto";
 
     const btnDel = document.createElement("button");
-    btnDel.type = "button"; btnDel.className = "btn btn-ghost"; btnDel.textContent = "Hapus Foto";
+    btnDel.type = "button"; btnDel.className = "btn btn-ghost btn-sm"; btnDel.textContent = "Hapus Foto";
     btnDel.style.display = p.gambar ? "" : "none";
 
     const btnTipe = document.createElement("button");
-    btnTipe.type = "button"; btnTipe.className = "btn btn-ghost";
+    btnTipe.type = "button"; btnTipe.className = "btn btn-ghost btn-sm";
     btnTipe.textContent = baju ? "Jadikan Kain" : "Jadikan Baju";
 
     btnUp.onclick = () => input.click();
@@ -535,13 +680,8 @@
         const imgData = await kompresGambar(f);
         const out = await api({
           aksi: "saveProdukFoto",
-          kode: p.kode,
-          nama: p.nama,
-          harga: p.harga,
-          tipe: p.tipe || "kain",
-          nama_file: imgData.nama_file,
-          thumb_data: imgData.thumb_data,
-          chunks: imgData.chunks
+          kode: p.kode, nama: p.nama, harga: p.harga, tipe: p.tipe || "kain",
+          nama_file: imgData.nama_file, thumb_data: imgData.thumb_data, chunks: imgData.chunks
         });
         p.gambar = out.gambar || imgData.thumb_data;
         thumb.innerHTML = "";
@@ -602,6 +742,7 @@
     try {
       const out = await api({ aksi: "getProduk" });
       produk = out.produk || [];
+      setConnStatus(true, "Terhubung");
     } catch (e) {
       $("fotoMsg").textContent = "Gagal memuat dari Google Sheet (" + (e.message || e) + "). Menampilkan fallback config.js.";
       produk = Array.isArray(C.PRODUK) ? C.PRODUK.map((p) => Object.assign({}, p)) : [];
@@ -648,17 +789,48 @@
     produk.forEach((p) => buatFotoItem(p, box, renderFotoProduk));
   }
 
-  /* ---------- navigasi tab ---------- */
+  /* ---------- navigasi sidebar ---------- */
+  const VIEW_META = {
+    dash:  { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
+    foto:  { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
+    sheet: { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
+    set:   { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
+  };
+
+  function closeMobileDrawer() {
+    $("sidebar").classList.remove("open");
+    $("sbBackdrop").classList.remove("on");
+  }
+
   function showView(v) {
+    activeView = v;
     $("viewDash").style.display = v === "dash" ? "" : "none";
     $("viewFoto").style.display = v === "foto" ? "" : "none";
+    $("viewSheet").style.display = v === "sheet" ? "" : "none";
     $("viewSettings").style.display = v === "set" ? "" : "none";
+
     $("tabDash").classList.toggle("active", v === "dash");
     $("tabFoto").classList.toggle("active", v === "foto");
+    $("tabSheet").classList.toggle("active", v === "sheet");
     $("tabSet").classList.toggle("active", v === "set");
+
+    const meta = VIEW_META[v] || VIEW_META.dash;
+    $("pageTitle").textContent = meta.title;
+    $("pageSub").textContent = meta.sub;
+    closeMobileDrawer();
+
+    if (v === "dash" && map) setTimeout(() => map.invalidateSize(), 120);
   }
+
+  $("btnMenu").onclick = () => {
+    $("sidebar").classList.toggle("open");
+    $("sbBackdrop").classList.toggle("on");
+  };
+  $("sbBackdrop").onclick = closeMobileDrawer;
+
   $("tabDash").onclick = () => { showView("dash"); load(); };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };
+  $("tabSheet").onclick = () => { showView("sheet"); renderSheetEmbed(false); };
   $("tabSet").onclick = () => { showView("set"); muatPengaturan(); };
   $("btnBannerSet").onclick = () => { showView("set"); muatPengaturan(); };
 
@@ -683,33 +855,25 @@
   async function muatPengaturan() {
     refreshUrlStatus();
     if (cekKonfigurasi()) {
+      $("setSheet").value = getSheetUrl();
       $("setMsg").textContent = "Tempel URL Web App (/exec) di atas lalu klik 'Simpan & Hubungkan'.";
       return;
     }
     try {
       const out = await api({ aksi: "getSettingsAdmin" });
+      setConnStatus(true, "Terhubung");
       $("setWa").value = out.wa_admin || "";
       $("setBank").value = out.bank_info || "";
-      $("setSheet").value = out.link_sheet || "";
+      $("setSheet").value = out.link_sheet || getSheetUrl();
+      if (out.link_sheet) setSheetUrl(out.link_sheet);
       $("setBonusKode").value = out.bonus_kode || "BATIK BMKG-3M";
       $("setBonusMin").value = out.bonus_min_qty || 10;
       $("setBonusQty").value = out.bonus_qty !== undefined ? out.bonus_qty : 1;
       $("setCatatan").value = out.catatan || "";
       $("setMsg").textContent = "";
-      updateOpenSheetBtn(out.link_sheet || "");
     } catch (e) {
+      setConnStatus(false, "Gagal terhubung");
       $("setMsg").textContent = "Gagal memuat pengaturan: " + (e.message || e);
-    }
-  }
-
-  function updateOpenSheetBtn(link) {
-    const btn = $("btnOpenSheet");
-    if (!btn) return;
-    if (link && /^https?:\/\//i.test(link)) {
-      btn.href = link;
-      btn.style.display = "inline-flex";
-    } else {
-      btn.style.display = "none";
     }
   }
 
@@ -719,16 +883,18 @@
       toast("URL harus diawali https:// dan diakhiri /exec", "bad");
       return;
     }
-    $("urlStatus").textContent = "Menguji koneksi ke " + u + " …";
+    $("urlStatus").textContent = "Menguji koneksi…";
     try {
       await api({ aksi: "getSettingsAdmin" }, u);
       localStorage.setItem(URL_KEY, u);
       refreshUrlStatus();
       updateBanner();
+      setConnStatus(true, "Terhubung");
       toast("Terhubung ke Google Sheet ✓", "good");
       await muatPengaturan();
       await load();
     } catch (e) {
+      setConnStatus(false, "Gagal terhubung");
       $("urlStatus").textContent = "❌ Gagal terhubung: " + (e.message || e);
       toast("Gagal menghubungkan URL", "bad");
     }
@@ -752,20 +918,24 @@
     msg.textContent = "Menguji koneksi ke Apps Script…";
     try {
       const out = await api({ aksi: "getSettingsAdmin" }, u);
+      setConnStatus(true, "Terhubung");
+      if (out.link_sheet) setSheetUrl(out.link_sheet);
       msg.textContent = "✅ Terhubung! Tab Pengaturan terbaca (WA admin: " + (out.wa_admin || "-") + ").";
       toast("Koneksi Apps Script OK ✅", "good");
-      updateOpenSheetBtn(out.link_sheet || "");
     } catch (e) {
+      setConnStatus(false, "Gagal terhubung");
       msg.textContent = "❌ " + (e.message || e);
       toast("Koneksi gagal", "bad");
     }
   };
 
   $("btnSaveSet").onclick = async () => {
+    const sheetLink = $("setSheet").value.trim();
+    if (sheetLink) setSheetUrl(sheetLink);
     const peng = {
       wa_admin: $("setWa").value.trim().replace(/[^0-9]/g, ""),
       bank_info: $("setBank").value.trim(),
-      link_sheet: $("setSheet").value.trim(),
+      link_sheet: sheetLink,
       bonus_kode: $("setBonusKode").value.trim(),
       bonus_min_qty: parseInt($("setBonusMin").value, 10) || 0,
       bonus_qty: parseInt($("setBonusQty").value, 10) || 0,
@@ -775,7 +945,6 @@
       $("setMsg").textContent = "Menyimpan…";
       await api({ aksi: "saveSettings", pengaturan: peng });
       $("setMsg").textContent = "✓ Tersimpan ke tab Pengaturan.";
-      updateOpenSheetBtn(peng.link_sheet);
       toast("Pengaturan tersimpan ✓", "good");
     } catch (e) {
       $("setMsg").textContent = "Gagal simpan: " + (e.message || e);
@@ -794,34 +963,44 @@
         api({ aksi: "getSettingsAdmin" }).catch(() => ({}))
       ]);
       rows = listOut.pesanan || [];
-      if (setOut.link_sheet) updateOpenSheetBtn(setOut.link_sheet);
+      if (setOut.link_sheet) setSheetUrl(setOut.link_sheet);
+      setConnStatus(true, "Terhubung");
       renderTabs();
       render();
       renderDashboard();
     } catch (e) {
+      setConnStatus(false, "Gagal terhubung");
       toast(e.message || "Gagal memuat data", "bad");
     }
   }
 
   $("btnRefresh").onclick = () => {
-    if ($("viewFoto").style.display !== "none") renderFotoProduk();
-    else if ($("viewSettings").style.display !== "none") muatPengaturan();
+    if (activeView === "foto") renderFotoProduk();
+    else if (activeView === "sheet") renderSheetEmbed(true);
+    else if (activeView === "set") muatPengaturan();
     else load();
   };
-  $("q").oninput = render;
-  $("filter").onchange = () => { renderTabs(); render(); };
-  if ($("filterChannel")) $("filterChannel").onchange = render;
 
-  /* ---------- lock ---------- */
+  $("q").oninput = () => { curPage = 1; render(); };
+  $("filter").onchange = () => { curPage = 1; renderTabs(); render(); };
+  if ($("filterChannel")) $("filterChannel").onchange = () => { curPage = 1; render(); };
+  if ($("perPage")) $("perPage").onchange = () => {
+    perPage = parseInt($("perPage").value, 10);
+    if (isNaN(perPage)) perPage = 10;
+    curPage = 1;
+    render();
+  };
+
+  /* ---------- login & logout ---------- */
   function masukAdmin() {
     $("lockView").style.display = "none";
-    $("appView").style.display = "block";
-    showView("dash");
+    $("appView").classList.add("on");
     updateBanner();
     if (cekKonfigurasi()) {
       showView("set");
       muatPengaturan();
     } else {
+      showView("dash");
       load();
     }
   }
@@ -839,12 +1018,19 @@
   };
   $("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnUnlock").click(); });
 
+  $("btnLogout").onclick = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    $("appView").classList.remove("on");
+    $("tokenInput").value = "";
+    $("lockView").style.display = "grid";
+  };
+
   /* ---------- init ---------- */
   const tk = getToken();
   if (tk && tk === (C.ADMIN_TOKEN || "")) {
     masukAdmin();
   } else {
     localStorage.removeItem(TOKEN_KEY);
-    $("lockView").style.display = "block";
+    $("lockView").style.display = "grid";
   }
 })();
