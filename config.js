@@ -1,5 +1,5 @@
 /* =========================================================
-   KONFIGURASI BELI BATIK BMKG
+   KONFIGURASI OFFICIAL BATIK BMKG
    → Isi 2 baris di bawah ini dengan milikmu (lihat README.md)
    ========================================================= */
 window.CONFIG = {

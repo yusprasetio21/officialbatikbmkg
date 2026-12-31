@@ -123,7 +123,7 @@ UPLOAD_URL: "https://nama-worker.workers.dev",
 Folder ini **statis** (HTML/JS), jadi cukup drag-and-drop ke Vercel:
 
 ```bash
-cd admin/belibatikbmkg
+cd officialbatikbmkg
 npx vercel        # pertama kali: login + pilih scope
 npx vercel --prod # deploy production
 ```
