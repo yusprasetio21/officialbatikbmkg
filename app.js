@@ -100,19 +100,86 @@
     });
   }
 
+  /* ---------- 1d. Ambil foto produk dari sheet (diupload admin) ---------- */
+  async function muatFotoProduk() {
+    try {
+      const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getProduk" });
+      const dariSheet = out.produk || [];
+      if (!dariSheet.length) return;
+      dariSheet.forEach((s) => {
+        const p = PRODUK.find((x) => String(x.kode).toLowerCase() === String(s.kode).toLowerCase());
+        if (p && s.gambar) p.gambar = s.gambar;
+      });
+      renderKatalog();
+      initCarousel();
+    } catch (e) { /* pakai gambar dari config.js */ }
+  }
+
+  /* ---------- 1c. Navigasi carousel katalog ---------- */
+  function initCarousel() {
+    const grid = $("gridProduk");
+    const prev = $("katPrev");
+    const next = $("katNext");
+    const dots = $("katDots");
+    if (!grid) return;
+
+    function step() {
+      const card = grid.querySelector(".p-card");
+      const w = card ? card.getBoundingClientRect().width + 16 : 250;
+      return Math.max(200, w);
+    }
+    function updateBtns() {
+      const maxScroll = grid.scrollWidth - grid.clientWidth - 2;
+      if (prev) prev.disabled = grid.scrollLeft <= 2;
+      if (next) next.disabled = grid.scrollLeft >= maxScroll;
+      renderDots();
+    }
+    function renderDots() {
+      if (!dots) return;
+      const n = grid.querySelectorAll(".p-card").length;
+      if (!n) { dots.innerHTML = ""; return; }
+      const active = Math.round(grid.scrollLeft / step());
+      dots.innerHTML = Array.from({ length: n }, (_, i) =>
+        '<i class="' + (i === active ? "on" : "") + '"></i>').join("");
+    }
+
+    if (prev) prev.addEventListener("click", () => {
+      grid.scrollBy({ left: -step(), behavior: "smooth" });
+    });
+    if (next) next.addEventListener("click", () => {
+      grid.scrollBy({ left: step(), behavior: "smooth" });
+    });
+
+    // klik titik -> lompat ke kartu tersebut
+    if (dots) dots.addEventListener("click", (e) => {
+      const idx = [...dots.children].indexOf(e.target);
+      if (idx >= 0) grid.scrollTo({ left: idx * step(), behavior: "smooth" });
+    });
+
+    let raf = null;
+    grid.addEventListener("scroll", () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = null; updateBtns(); });
+    });
+    window.addEventListener("resize", updateBtns);
+
+    updateBtns();
+    return updateBtns;
+  }
+
   /* ---------- 2. Baris produk dinamis ---------- */
   const listEl = $("produkList");
 
   function buatBaris(kodeDefault) {
     if (!PRODUK.length) return;
     const row = document.createElement("div");
-    row.className = "ukuran-row";
+    row.className = "produk-row";
 
     const sel = document.createElement("select");
     PRODUK.forEach((p) => {
       const o = document.createElement("option");
       o.value = p.kode;
-      o.textContent = p.nama + " â€” " + rp(p.harga);
+      o.textContent = p.nama + " — " + rp(p.harga);
       if (p.kode === kodeDefault) o.selected = true;
       sel.appendChild(o);
     });
@@ -122,17 +189,33 @@
     qty.setAttribute("aria-label", "Jumlah");
 
     const del = document.createElement("button");
-    del.type = "button"; del.className = "btn-del"; del.textContent = "Ã—";
+    del.type = "button"; del.className = "btn-del"; del.textContent = "×";
     del.title = "Hapus baris";
+
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.innerHTML = '<span class="sub-lbl">Subtotal</span><b class="sub-val">Rp 0</b>';
+
+    function refreshSub() {
+      const p = produkByKode(sel.value) || {};
+      const q = parseInt(qty.value, 10) || 0;
+      const satuan = Number(p.harga) || 0;
+      const total = satuan * q;
+      sub.querySelector(".sub-lbl").textContent =
+        q + " " + (p.unit || "pcs") + " × " + rp(satuan);
+      sub.querySelector(".sub-val").textContent = rp(total);
+    }
+
     del.addEventListener("click", () => {
       if (listEl.children.length > 1) row.remove(); else { qty.value = "1"; }
       hitungTotal();
     });
-    sel.addEventListener("change", hitungTotal);
-    qty.addEventListener("input", hitungTotal);
+    sel.addEventListener("change", () => { refreshSub(); hitungTotal(); });
+    qty.addEventListener("input", () => { refreshSub(); hitungTotal(); });
 
-    row.append(sel, qty, del);
+    row.append(sel, qty, del, sub);
     listEl.appendChild(row);
+    refreshSub();
     hitungTotal();
   }
 
@@ -550,6 +633,8 @@
   /* ---------- 10. Init ---------- */
   renderHargaHero();
   renderKatalog();
+  initCarousel();
+  muatFotoProduk();
   buatBaris(KODE_DEFAULT);
   muatPengaturanPublik();
 })();

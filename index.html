@@ -54,11 +54,19 @@
   .art .badge b{display:block;font-family:"Playfair Display",serif;font-size:16px}
 
   /* =========================================================
-     KATALOG PRODUK
+     KATALOG PRODUK (carousel geser kiri-kanan)
      ========================================================= */
-  .grid-produk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
-  .p-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;
-    box-shadow:var(--shadow);display:flex;flex-direction:column;transition:.18s;position:relative}
+  .katalog-wrap{position:relative}
+  .grid-produk{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;
+    padding:6px 4px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+    scrollbar-width:thin}
+  .grid-produk::-webkit-scrollbar{height:8px}
+  .grid-produk::-webkit-scrollbar-track{background:var(--soft);border-radius:99px}
+  .grid-produk::-webkit-scrollbar-thumb{background:var(--gold);border-radius:99px}
+  .grid-produk::-webkit-scrollbar-thumb:hover{background:var(--gold-d)}
+  .p-card{flex:0 0 232px;scroll-snap-align:start;background:var(--paper);border:1px solid var(--line);
+    border-radius:18px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;
+    transition:.18s;position:relative}
   .p-card:hover{transform:translateY(-3px);border-color:var(--gold)}
   .p-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
     background-image:var(--batic-parang);opacity:.9;pointer-events:none;z-index:2}
@@ -80,7 +88,35 @@
   .p-stok.banyak{color:#0f4c81;background:#eaf3fc;border:1px solid #bcd3e8}
   .p-stok.habis{color:#c0392b;background:#fbeceb;border:1px solid #efc3bf}
   .p-beli{width:100%;margin-top:9px}
-  .p-card.habis{opacity:.62}
+
+  /* tombol geser kiri/kanan */
+  .kat-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;
+    border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);
+    cursor:pointer;display:grid;place-items:center;font-size:20px;line-height:1;z-index:3;
+    box-shadow:var(--shadow);transition:.15s}
+  .kat-nav:hover{border-color:var(--gold);color:var(--gold-d)}
+  .kat-nav:disabled{opacity:.35;cursor:default}
+  .kat-prev{left:-14px}
+  .kat-next{right:-14px}
+  @media(max-width:760px){.kat-nav{display:none}}
+  .kat-dots{display:flex;gap:6px;justify-content:center;margin-top:2px}
+  .kat-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s}
+  .kat-dots i.on{background:var(--gold);width:18px;border-radius:99px}
+
+  /* ---------- BARIS PILIH PRODUK (form) ---------- */
+  .produk-row{display:grid;grid-template-columns:1fr 128px 44px;gap:10px;align-items:center;
+    background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+  .produk-row select{min-width:0;font-size:13.5px}
+  .produk-row input[type=number]{text-align:center;font-size:14px;font-weight:700;padding:12px 6px}
+  .produk-row .sub{grid-column:1/-1;font-size:11.5px;color:var(--mut);font-weight:600;
+    display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:7px;margin-top:2px}
+  .produk-row .sub b{color:var(--brown);font-size:13px;font-family:"Playfair Display",serif}
+  .produk-row .btn-del{height:44px;padding:0;width:44px;display:grid;place-items:center}
+  @media(max-width:520px){
+    .produk-row{grid-template-columns:1fr 92px 40px;gap:7px;padding:9px}
+    .produk-row .btn-del{width:40px}
+  }
+
 
   /* ---------- SECTION ---------- */
   .section{padding:26px 0 8px}
@@ -241,15 +277,19 @@
     </div>
   </section>
 
-  <!-- KATALOG PRODUK -->
+  <!-- KATALOG PRODUK (geser kiri-kanan) -->
   <section class="section" id="katalog">
     <div class="section-head">
       <div><div class="tag">Katalog</div><h2>Pilih produk batik kamu</h2></div>
-      <div class="hint" style="margin:0">Harga &amp; stok terbaru · Desember 2026</div>
+      <div class="hint" style="margin:0">Geser ke kiri / kanan untuk lihat semua produk</div>
     </div>
-    <div class="grid-produk" id="gridProduk"></div>
+    <div class="katalog-wrap">
+      <button type="button" class="kat-nav kat-prev" id="katPrev" aria-label="Sebelumnya">&lsaquo;</button>
+      <div class="grid-produk" id="gridProduk"></div>
+      <button type="button" class="kat-nav kat-next" id="katNext" aria-label="Berikutnya">&rsaquo;</button>
+    </div>
+    <div class="kat-dots" id="katDots"></div>
   </section>
-
   <!-- FORM (utama — pembeli langsung di sini) -->
   <section class="section" id="pesan">
   <!-- FORM (utama — pembeli langsung di sini) -->
@@ -288,11 +328,11 @@
       <!-- KANAN -->
       <div class="card">
         <div class="step-tag"><span>2</span> Pesanan &amp; Produk</div>
-        <h3>Pilih produk &amp; jumlah</h3>
+        <h3>Produk &amp; jumlah pesanan</h3>
 
         <div id="produkList"></div>
-        <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk</button>
-        <div class="hint" id="hintMin">Total pcs minimal 1.</div>
+        <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk lain</button>
+        <div class="hint" id="hintMin">Pilih produk di kolom kiri, isi jumlahnya. Tekan <b>+ Tambah produk lain</b> untuk menggabungkan beberapa produk dalam satu pesanan.</div>
 
         <div class="total">
           <div>

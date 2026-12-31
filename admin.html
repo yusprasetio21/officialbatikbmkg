@@ -52,6 +52,19 @@
   .modal .box{background:#fff;border:1px solid var(--line);border-radius:20px;max-width:560px;width:100%;padding:22px;max-height:90vh;overflow:auto;box-shadow:0 30px 60px rgba(0,0,0,.2)}
   .kv{display:grid;grid-template-columns:110px 1fr;gap:7px 12px;font-size:13.5px;margin:12px 0}
   .kv b{color:var(--mut);font-weight:600}
+  /* ---------- PRODUK & FOTO ---------- */
+  .foto-item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);
+    border-radius:14px;margin-bottom:10px;background:var(--soft);flex-wrap:wrap}
+  .foto-thumb{width:64px;height:64px;border-radius:12px;overflow:hidden;flex:0 0 auto;
+    background:linear-gradient(135deg,#dce9f5,#eaf2fa);display:grid;place-items:center;
+    font-family:"Playfair Display",serif;font-size:22px;color:var(--gold-d);border:1px solid var(--line)}
+  .foto-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .foto-info{flex:1;min-width:150px}
+  .foto-info b{display:block;font-size:13.5px}
+  .foto-info small{color:var(--mut);font-size:11.5px}
+  .foto-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .foto-acts .btn{padding:8px 12px;font-size:12.5px}
+  .foto-acts input[type=file]{display:none}
   .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:#0f2b45;color:#fff;padding:12px 16px;border-radius:13px;font-size:14px;transition:.25s;z-index:99;max-width:92vw}
   .toast.show{transform:translateX(-50%) translateY(0)}
   .toast.bad{background:var(--err)} .toast.good{background:var(--ok)}
@@ -156,7 +169,8 @@
       </div>
       <div class="bar" style="margin:0">
         <button class="btn btn-ghost btn-sm" id="tabDash">📊 Dashboard</button>
-        <button class="btn btn-ghost btn-sm" id="tabSet">⚙️ Pengaturan</button>
+        <button class="btn btn-ghost btn-sm" id="tabFoto">Produk &amp; Foto</button>
+            <button class="btn btn-ghost btn-sm" id="tabSet">⚙️ Pengaturan</button>
         <button class="btn btn-ghost btn-sm" id="btnRefresh">↻ Muat ulang</button>
         <a class="btn btn-ghost btn-sm" href="index.html">→ Halaman pemesan</a>
       </div>
@@ -184,6 +198,15 @@
     </div>
 
 
+    <!-- ========== PRODUK & FOTO ========== -->
+    <div id="viewFoto" style="display:none">
+      <div class="card">
+        <h2>Produk &amp; Foto</h2>
+        <p class="mut" style="margin-top:-6px">Upload foto produk. Foto disimpan lewat Worker lalu link-nya dicatat di sheet <b>Produk</b>. Foto ini muncul di katalog halaman pemesan.</p>
+        <div id="fotoList"></div>
+        <div class="hint" id="fotoMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
     <!-- ========== PENGATURAN ========== -->
     <div id="viewSettings" style="display:none">
       <div class="card" style="max-width:620px;margin:0 auto">

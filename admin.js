@@ -353,17 +353,146 @@
   };
   $("btnDone").onclick = () => simpanUpdate("Selesai");
 
+  /* ---------- PRODUK & FOTO ---------- */
+  function uploadFotoProduk(file) {
+    if (!C.UPLOAD_URL) {
+      return Promise.reject(new Error("UPLOAD_URL belum diisi di config.js (lihat README bagian 'Bukti bayar')."));
+    }
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("prefix", (C.UPLOAD_RESEP || "batikbmkg") + "-produk");
+    fd.append("secret", C.SECRET || "");
+    return fetch(C.UPLOAD_URL, { method: "POST", body: fd })
+      .then((res) => res.json().catch(() => ({})).then((out) => {
+        if (!res.ok || !out.url) {
+          throw new Error(out.error || "Upload foto gagal (HTTP " + res.status + ")");
+        }
+        return out.url;
+      }));
+  }
+
+  async function renderFotoProduk() {
+    const box = $("fotoList");
+    if (!box) return;
+    box.innerHTML = '<div class="empty">Memuat produk…</div>';
+    $("fotoMsg").textContent = "";
+
+    // 1. daftar produk dari config.js
+    let produk = Array.isArray(C.PRODUK) ? C.PRODUK.slice() : [];
+
+    // 2. ambil foto (dan data) yang tersimpan dari sheet Produk
+    try {
+      const out = await api({ aksi: "getProduk" });
+      const dariSheet = out.produk || [];
+      if (dariSheet.length) {
+        // gabung: foto dari sheet menimpa yang di config
+        produk = produk.map((p) => {
+          const s = dariSheet.find((x) => String(x.kode).toLowerCase() === String(p.kode).toLowerCase());
+          return s ? Object.assign({}, p, { gambar: s.gambar || p.gambar || "" }) : p;
+        });
+      }
+    } catch (e) {
+      $("fotoMsg").textContent = "Catatan: gagal memuat foto dari sheet (" + (e.message || e) + ")";
+    }
+
+    if (!produk.length) {
+      box.innerHTML = '<div class="empty">Belum ada produk di config.js (C.PRODUK).</div>';
+      return;
+    }
+
+    box.innerHTML = "";
+    produk.forEach((p) => {
+      const item = document.createElement("div");
+      item.className = "foto-item";
+
+      const thumb = document.createElement("div");
+      thumb.className = "foto-thumb";
+      if (p.gambar) {
+        const im = document.createElement("img");
+        im.src = p.gambar; im.alt = p.nama || p.kode;
+        thumb.appendChild(im);
+      } else {
+        thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+      }
+
+      const info = document.createElement("div");
+      info.className = "foto-info";
+      info.innerHTML = '<b>' + esc(p.nama || p.kode) + '</b>' +
+        '<small>' + esc(p.kode || "") + ' · ' + rp(p.harga) + '</small>';
+
+      const acts = document.createElement("div");
+      acts.className = "foto-acts";
+
+      const input = document.createElement("input");
+      input.type = "file"; input.accept = "image/*";
+
+      const btnUp = document.createElement("button");
+      btnUp.type = "button"; btnUp.className = "btn btn-primary"; btnUp.textContent = "Upload Foto";
+
+      const btnDel = document.createElement("button");
+      btnDel.type = "button"; btnDel.className = "btn btn-ghost"; btnDel.textContent = "Hapus Foto";
+      btnDel.style.display = p.gambar ? "" : "none";
+
+      btnUp.addEventListener("click", () => input.click());
+      input.addEventListener("change", async () => {
+        const f = input.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) { toast("Ukuran foto maksimal 5 MB", "bad"); input.value = ""; return; }
+        btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span>Upload…';
+        try {
+          const url = await uploadFotoProduk(f);
+          await api({ aksi: "saveProdukFoto", kode: p.kode, nama: p.nama || p.kode,
+                      harga: Number(p.harga) || 0, stok: Number(p.stok) || 0, gambar: url });
+          p.gambar = url;
+          thumb.innerHTML = "";
+          const im = document.createElement("img");
+          im.src = url; im.alt = p.nama || p.kode;
+          thumb.appendChild(im);
+          btnDel.style.display = "";
+          toast("Foto " + (p.nama || p.kode) + " tersimpan", "good");
+        } catch (e) {
+          toast(e.message || "Gagal upload", "bad");
+        } finally {
+          btnUp.disabled = false; btnUp.textContent = "Upload Foto";
+          input.value = "";
+        }
+      });
+
+      btnDel.addEventListener("click", async () => {
+        btnDel.disabled = true;
+        try {
+          await api({ aksi: "saveProdukFoto", kode: p.kode, nama: p.nama || p.kode,
+                      harga: Number(p.harga) || 0, stok: Number(p.stok) || 0, gambar: "" });
+          p.gambar = "";
+          thumb.innerHTML = "";
+          thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+          btnDel.style.display = "none";
+          toast("Foto dihapus", "good");
+        } catch (e) {
+          toast(e.message || "Gagal hapus", "bad");
+        } finally {
+          btnDel.disabled = false;
+        }
+      });
+
+      acts.append(input, btnUp, btnDel);
+      item.append(thumb, info, acts);
+      box.appendChild(item);
+    });
+  }
+
   /* ---------- PENGATURAN ---------- */
   function showView(v) {
-    const dash = $("viewDash"), set = $("viewSettings");
+    const dash = $("viewDash"), set = $("viewSettings"), foto = $("viewFoto");
     if (!dash || !set) return;
     dash.style.display = v === "dash" ? "" : "none";
     set.style.display = v === "set" ? "" : "none";
+    if (foto) foto.style.display = v === "foto" ? "" : "none";
   }
-  const tabDash = $("tabDash"), tabSet = $("tabSet");
+  const tabDash = $("tabDash"), tabSet = $("tabSet"), tabFoto = $("tabFoto");
   if (tabDash) tabDash.onclick = () => { showView("dash"); load(); };
   if (tabSet) tabSet.onclick = () => { showView("set"); muatPengaturan(); };
-
+  if (tabFoto) tabFoto.onclick = () => { showView("foto"); renderFotoProduk(); };
   async function muatPengaturan() {
     try {
       const out = await api({ aksi: "getSettings" });

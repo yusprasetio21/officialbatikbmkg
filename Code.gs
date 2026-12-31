@@ -18,6 +18,7 @@ var ADMIN_TOKEN = "admin-batik-123";            // token admin
 var SHEET_PESANAN = "Pesanan";
 var SHEET_UKURAN = "DetailUkuran";
 var SHEET_PENGATURAN = "Pengaturan";
+var SHEET_PRODUK = "Produk";
 
 /* Header tabel Pesanan (urutan kolom — JANGAN diacak setelah ada data) */
 var HEADERS_PESANAN = [
@@ -29,6 +30,9 @@ var HEADERS_PESANAN = [
 
 /* Header tabel DetailUkuran */
 var HEADERS_UKURAN = ["No. Pesanan", "Produk", "Jumlah", "Subtotal"];
+
+/* Header tabel Produk (foto produk untuk katalog) */
+var HEADERS_PRODUK = ["Kode", "Nama", "Harga", "Stok", "Gambar"];
 
 /* Peta kolom Pesanan (1-based) */
 var COL = {
@@ -99,7 +103,7 @@ function doPost(e) {
     var aksi = String(data.aksi || "pesanan");
 
     /* list & update & saveSettings butuh ADMIN_TOKEN; pesanan & bukti & track & getSettings butuh SECRET */
-    if (aksi === "list" || aksi === "update" || aksi === "saveSettings") {
+    if (aksi === "list" || aksi === "update" || aksi === "saveSettings" || aksi === "saveProdukFoto") {
       if (data.token !== ADMIN_TOKEN && data.secret !== SECRET) {
         return json_({ ok: false, error: "Token admin salah." });
       }
@@ -114,12 +118,65 @@ function doPost(e) {
     if (aksi === "update") return aksiUpdate_(data);
     if (aksi === "getSettings") return aksiGetSettings_();
     if (aksi === "saveSettings") return aksiSaveSettings_(data);
+    if (aksi === "getProduk") return aksiGetProduk_();
+    if (aksi === "saveProdukFoto") return aksiSaveProdukFoto_(data);
     return json_({ ok: false, error: "Aksi tidak dikenal: " + aksi });
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
 }
 
+/* ---------- Aksi 8: ambil foto produk (publik) ---------- */
+/* Mengembalikan {kode: url_gambar} untuk semua produk yang punya gambar. */
+function aksiGetProduk_() {
+  var sh = getSheet_(SHEET_PRODUK, HEADERS_PRODUK);
+  var last = sh.getLastRow();
+  if (last < 2) return json_({ ok: true, produk: [] });
+  var data = sh.getRange(2, 1, last - 1, HEADERS_PRODUK.length).getValues();
+  var out = [];
+  for (var i = 0; i < data.length; i++) {
+    var kode = String(data[i][0] || "").trim();
+    if (!kode) continue;
+    out.push({
+      kode: kode,
+      nama: String(data[i][1] || ""),
+      harga: Number(data[i][2]) || 0,
+      stok: Number(data[i][3]) || 0,
+      gambar: String(data[i][4] || "")
+    });
+  }
+  return json_({ ok: true, produk: out });
+}
+
+/* ---------- Aksi 9: simpan / update foto produk (admin) ---------- */
+function aksiSaveProdukFoto_(data) {
+  var kode = String(data.kode || "").trim();
+  var nama = String(data.nama || "").trim();
+  var harga = Number(data.harga || 0);
+  var stok = Number(data.stok || 0);
+  var gambar = String(data.gambar || "").trim();
+  if (!kode) return json_({ ok: false, error: "Kode produk kosong." });
+
+  var sh = getSheet_(SHEET_PRODUK, HEADERS_PRODUK);
+  var last = sh.getLastRow();
+  var r = 0;
+  if (last >= 2) {
+    var kol = sh.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = 0; i < kol.length; i++) {
+      if (String(kol[i][0] || "").trim().toLowerCase() === kode.toLowerCase()) { r = i + 2; break; }
+    }
+  }
+  if (r) {
+    sh.getRange(r, 2).setValue(nama);
+    sh.getRange(r, 3).setValue(harga);
+    sh.getRange(r, 4).setValue(stok);
+    sh.getRange(r, 5).setValue(gambar);
+  } else {
+    sh.appendRow([kode, nama, harga, stok, gambar]);
+    formatBaris_(sh, sh.getLastRow());
+  }
+  return json_({ ok: true, kode: kode, gambar: gambar });
+}
 /* ---------- Aksi 6: ambil pengaturan (publik, tanpa secret sensitif) ---------- */
 function aksiGetSettings_() {
   var s = bacaPengaturan_();
