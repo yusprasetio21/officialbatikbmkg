@@ -258,7 +258,7 @@
         content.appendChild(eb);
       }
 
-      const titleText = s.title || (p ? p.nama : "");
+      const titleText = s.title || "";
       if (titleText) {
         const hEl = document.createElement(i === 0 ? "h1" : "h2");
         hEl.textContent = titleText;
@@ -272,14 +272,6 @@
         pEl.textContent = descText;
         if (s.desc_style) applyFontStyle(pEl, s.desc_style);
         content.appendChild(pEl);
-      }
-
-      if (p) {
-        const stockTxt = isUnlimited(p) ? "Tersedia" : (Number(p.stok) > 0 ? "Stok " + p.stok + " pcs" : "Stok habis");
-        const meta = document.createElement("div");
-        meta.className = "sc-meta";
-        meta.innerHTML = '<strong>' + rp(p.harga) + '</strong><span class="sc-stock-chip">' + stockTxt + '</span>';
-        content.appendChild(meta);
       }
 
       const ctaText = String(s.cta || "").trim();
