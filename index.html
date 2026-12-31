@@ -6,262 +6,241 @@
 <title>Official Batik BMKG — DWP BMKG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root{
-    --bg:#f7fafd; --paper:#ffffff; --ink:#0f2238; --mut:#5b7183; --line:#dbe6f0;
-    --gold:#1d6fb8; --gold-d:#0f4c81; --brown:#0f4c81; --soft:#eef4fa;
-    --ok:#1f7a5a; --err:#c0392b; --shadow:0 10px 30px rgba(15,76,129,.10);
+    --bg:#f3f7f5; --paper:#ffffff; --ink:#0f241d; --ink-2:#2d443c; --mut:#5d746c;
+    --line:#d8e5df; --line-soft:#ecf3ef;
+    --green:#0e4f3e; --green-l:#166d56; --green-bright:#1f8a6c; --green-soft:#eaf5f0;
+    --gold:#c49234; --gold-soft:#fdf6e7; --gold-line:#edd49c;
+    --ok:#15803d; --err:#dc2626;
+    --shadow:0 1px 3px rgba(12,59,46,.05), 0 10px 28px rgba(12,59,46,.06);
+    --font-ui:"Inter","Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --font-head:"Plus Jakarta Sans","Inter",system-ui,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--font-ui);font-size:14px;line-height:1.6;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    font-feature-settings:"cv02","cv03","cv04","cv11";
+  }
   a{color:inherit}
-  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+  h1,h2,h3{font-family:var(--font-head);letter-spacing:-.02em}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 
-  /* ---------- TOPBAR ---------- */
-  .nav{position:sticky;top:0;z-index:20;background:rgba(247,250,253,.93);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+  /* ---------- TOPBAR (RESMI & FRESH) ---------- */
+  .top-stripe{height:4px;background:linear-gradient(90deg,var(--green) 0%,var(--green-bright) 55%,var(--gold) 100%)}
+  .nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:14px}
   .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
-  .brand .mark{overflow:hidden;background:#fff;padding:3px;box-sizing:border-box;box-shadow:0 0 0 1px var(--line);width:40px;height:40px;border-radius:50%}
-    .brand .mark img{width:100%;height:100%;object-fit:contain;display:block;border-radius:50%}
-.brand b{font-family:"Playfair Display",serif;font-size:19px;letter-spacing:.2px}
-  .brand small{display:block;color:var(--mut);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
-  .nav-links{display:flex;gap:22px;font-size:13px;font-weight:600;color:var(--mut);align-items:center}
-  .nav-links a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
-  .nav-links a:hover{color:var(--ink);border-color:var(--gold)}
-  .nav-links a.mini-admin{font-size:11.5px;color:#9db2c4;border:0;padding:4px 8px;border-radius:8px}
-  .nav-links a.mini-admin:hover{background:var(--soft);color:var(--mut)}
+  .brand .mark{width:42px;height:42px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:3px;box-shadow:0 2px 8px rgba(12,59,46,.08);overflow:hidden;flex:0 0 auto}
+  .brand .mark img{width:100%;height:100%;object-fit:contain;display:block}
+  .brand b{font-family:var(--font-head);font-size:16.5px;font-weight:700;color:var(--green);letter-spacing:-.01em;display:block;line-height:1.2}
+  .brand small{display:block;color:var(--mut);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-top:2px}
+  .nav-links{display:flex;gap:20px;font-size:13.5px;font-weight:600;color:var(--ink-2);align-items:center}
+  .nav-links a{text-decoration:none;padding:6px 2px;border-bottom:2px solid transparent;transition:.15s}
+  .nav-links a:hover{color:var(--green);border-color:var(--gold)}
+  .nav-links a.mini-admin{font-size:12px;color:var(--green);border:1px solid var(--line);background:var(--green-soft);padding:6px 12px;border-radius:999px}
+  .nav-links a.mini-admin:hover{background:var(--green);color:#fff;border-color:var(--green)}
   @media(max-width:760px){.nav-links a:not(.mini-admin){display:none}}
 
-  /* ---------- HERO ---------- */
-  .hero{padding:52px 0 34px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-  @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:34px}}
-  .kicker{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--gold);font-weight:700}
-  .hero h1{font-family:"Playfair Display",serif;font-size:clamp(34px,5vw,54px);line-height:1.08;margin:12px 0 14px;font-weight:600}
-  .hero p{color:var(--mut);font-size:15.5px;max-width:460px;margin:0 0 22px}
-  .hero .price{display:inline-flex;align-items:baseline;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:9px 18px;box-shadow:var(--shadow)}
-  .hero .price b{font-family:"Playfair Display",serif;font-size:26px;color:var(--brown)}
-  .hero .price span{color:var(--mut);font-size:12px}
-  .hero .cta{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
-  .art{position:relative;height:320px;border-radius:24px;overflow:hidden;background:#e6eef7;border:1px solid var(--line);box-shadow:var(--shadow)}
-  .art::before{content:"";position:absolute;inset:0;background:
-    repeating-linear-gradient(45deg,rgba(15,76,129,.10) 0 8px,transparent 8px 18px),
-    repeating-linear-gradient(-45deg,rgba(29,111,184,.22) 0 6px,transparent 6px 20px),
-    radial-gradient(circle at 20% 25%,rgba(29,111,184,.35),transparent 45%),
-    radial-gradient(circle at 80% 75%,rgba(15,76,129,.22),transparent 45%),#eaf2fa}
-  .art .badge{position:absolute;left:18px;bottom:18px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:12px;box-shadow:var(--shadow)}
-  .art .badge b{display:block;font-family:"Playfair Display",serif;font-size:16px}
-
-  /* =========================================================
-     KATALOG PRODUK (carousel geser kiri-kanan)
-     ========================================================= */
-  .katalog-wrap{position:relative}
-  .grid-produk{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;
-    padding:6px 4px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
-    scrollbar-width:thin}
-  .grid-produk::-webkit-scrollbar{height:8px}
-  .grid-produk::-webkit-scrollbar-track{background:var(--soft);border-radius:99px}
-  .grid-produk::-webkit-scrollbar-thumb{background:var(--gold);border-radius:99px}
-  .grid-produk::-webkit-scrollbar-thumb:hover{background:var(--gold-d)}
-  .p-card{flex:0 0 232px;scroll-snap-align:start;background:var(--paper);border:1px solid var(--line);
-    border-radius:18px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;
-    transition:.18s;position:relative}
-  .p-card:hover{transform:translateY(-3px);border-color:var(--gold)}
-  .p-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
-    background-image:var(--batic-parang);opacity:.9;pointer-events:none;z-index:2}
-  .p-img{height:132px;background:
-      repeating-linear-gradient(115deg,rgba(29,111,184,.10) 0 1px,transparent 1px 8px),
-      radial-gradient(circle at 25% 30%,rgba(29,111,184,.22),transparent 52%),
-      radial-gradient(circle at 78% 78%,rgba(15,76,129,.16),transparent 50%),#eaf2fa;
-    display:grid;place-items:center;font-family:"Playfair Display",serif;font-size:34px;color:var(--gold-d);opacity:.9}
-  .p-img img{width:100%;height:100%;object-fit:cover;display:block}
-  .p-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
-  .p-kode{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);font-weight:700}
-  .p-nama{font-family:"Playfair Display",serif;font-size:17px;font-weight:600;line-height:1.25}
-  .p-desk{font-size:12.5px;color:var(--mut);flex:1}
-.p-size{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;color:var(--gold-d);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin:2px 0 2px}
-  .p-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px}
-  .p-harga{font-family:"Playfair Display",serif;font-size:20px;font-weight:700;color:var(--brown)}
-  .p-harga small{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--mut)}
-  .p-stok{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
-  .p-stok.ada{color:#1f6a49;background:#e6f3ec;border:1px solid #b9dfca}
-  .p-stok.banyak{color:#0f4c81;background:#eaf3fc;border:1px solid #bcd3e8}
-  .p-stok.habis{color:#c0392b;background:#fbeceb;border:1px solid #efc3bf}
-  .p-beli{width:100%;margin-top:9px}
-
-  /* tombol geser kiri/kanan */
-  .kat-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;
-    border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);
-    cursor:pointer;display:grid;place-items:center;font-size:20px;line-height:1;z-index:3;
-    box-shadow:var(--shadow);transition:.15s}
-  .kat-nav:hover{border-color:var(--gold);color:var(--gold-d)}
-  .kat-nav:disabled{opacity:.35;cursor:default}
-  .kat-prev{left:-14px}
-  .kat-next{right:-14px}
-  @media(max-width:760px){.kat-nav{display:none}}
-  .kat-dots{display:flex;gap:6px;justify-content:center;margin-top:2px}
-  .kat-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s}
-  .kat-dots i.on{background:var(--gold);width:18px;border-radius:99px}
-
-  .produk-empty{border:1px dashed var(--line);border-radius:14px;padding:16px;text-align:center;
-    color:var(--mut);font-size:13px;background:var(--soft);margin-bottom:10px}
-  /* ---------- BARIS PILIH PRODUK (form) ---------- */
-  .produk-row{display:grid;grid-template-columns:1fr 96px 78px 44px;gap:10px;align-items:center;
-    background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
-  .produk-row select{min-width:0;font-size:13.5px}
-  .produk-row input[type=number]{text-align:center;font-size:14px;font-weight:700;padding:12px 6px}
-  .produk-row .size-wrap{display:block}
-  .produk-row .size-wrap select{width:100%;text-align:center;text-align-last:center;font-weight:700}
-  .produk-row .size-wrap[style*="none"]{display:none}
-  .produk-row .sub{grid-column:1/-1;font-size:11.5px;color:var(--mut);font-weight:600;
-    display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:7px;margin-top:2px}
-  .produk-row .sub b{color:var(--brown);font-size:13px;font-family:"Playfair Display",serif}
-  .produk-row .btn-del{height:44px;padding:0;width:44px;display:grid;place-items:center}
-  @media(max-width:520px){
-    .produk-row{grid-template-columns:1fr 72px 64px 40px;gap:6px;padding:8px}
-    .produk-row select{font-size:12.5px}
-    .produk-row .btn-del{width:40px}
+  /* ---------- HERO (ELEGAN DWP / INSTANSI) ---------- */
+  .hero{padding:44px 0 32px;display:grid;grid-template-columns:1.12fr .88fr;gap:36px;align-items:center}
+  @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:26px}}
+  .kicker{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--green);font-weight:700;
+    background:var(--green-soft);border:1px solid #c2e0d4;
+    padding:5px 12px;border-radius:999px;
   }
+  .kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
+  .hero h1{font-size:clamp(30px,4.4vw,46px);line-height:1.12;margin:16px 0 14px;font-weight:800;color:var(--ink);letter-spacing:-.03em}
+  .hero h1 em{color:var(--green-l);font-style:normal}
+  .hero p{color:var(--mut);font-size:15px;max-width:480px;margin:0 0 22px;line-height:1.65}
+  .hero .price{
+    display:inline-flex;align-items:baseline;gap:8px;
+    background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:10px 18px;box-shadow:var(--shadow);
+  }
+  .hero .price b{font-family:var(--font-head);font-size:24px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+  .hero .price span{color:var(--mut);font-size:12.5px;font-weight:500}
+  .hero .cta{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
 
+  .art{
+    position:relative;min-height:310px;border-radius:22px;overflow:hidden;
+    background:linear-gradient(145deg,#0c3b2e 0%,#14624d 58%,#0d4536 100%);
+    border:1px solid rgba(12,59,46,.15);box-shadow:0 20px 44px rgba(12,59,46,.16);
+    padding:28px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;
+  }
+  .art::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;
+    background-image:
+      repeating-linear-gradient(120deg,#ffffff 0 1px,transparent 1px 16px),
+      radial-gradient(circle at 50% 50%,#f3cf80 0 2px,transparent 2.5px 14px);
+    background-size:auto,28px 28px;
+  }
+  .art-top{position:relative;display:flex;align-items:center;gap:14px}
+  .art-logo{width:58px;height:58px;border-radius:16px;background:#fff;padding:5px;object-fit:contain;box-shadow:0 8px 20px rgba(0,0,0,.22)}
+  .art-org{font-family:var(--font-head);font-weight:700;font-size:16px;line-height:1.25}
+  .art-org small{display:block;font-size:11.5px;font-weight:500;color:#b8e1d0;margin-top:2px;letter-spacing:.04em}
+  .art-promo{
+    position:relative;background:rgba(255,255,255,.11);backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px 18px;margin-top:18px;
+  }
+  .art-promo .p-tag{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f5d58c;margin-bottom:4px}
+  .art-promo b{font-family:var(--font-head);font-size:16.5px;display:block;line-height:1.35}
+  .art-promo span{font-size:12.5px;color:#d6eee4;display:block;margin-top:4px}
+  .art-badges{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .art-badges span{font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2)}
 
   /* ---------- SECTION ---------- */
   .section{padding:26px 0 8px}
-  .section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
-  .section-head h2{font-family:"Playfair Display",serif;font-size:26px;margin:0;font-weight:600}
-  .section-head .tag{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+  .section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+  .section-head h2{font-size:24px;margin:0;font-weight:800;color:var(--ink);position:relative;padding-bottom:8px}
+  .section-head h2::after{content:"";position:absolute;left:0;bottom:0;width:44px;height:3px;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--gold))}
+  .section-head .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--green-l);font-weight:700;margin-bottom:2px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--green),var(--green-bright) 65%,var(--gold))}
 
-  /* ---------- TRACKING ---------- */
-  .track{display:flex;gap:10px;flex-wrap:wrap}
-  .track input{flex:1;min-width:220px}
-  .track-info{display:none;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
-  .tin{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13.5px}
-  .tin b{color:var(--mut);font-weight:600}
-  .tstep{display:flex;align-items:center;gap:10px;font-size:13px;margin:7px 0;color:var(--mut)}
-  .tstep i{width:10px;height:10px;border-radius:50%;background:#cfe0ee;display:inline-block;flex:0 0 auto}
-  .tstep.done{color:var(--ink)}
-  .tstep.done i{background:var(--ok)}
-  .tstep.cur i{background:var(--gold);box-shadow:0 0 0 5px rgba(29,111,184,.22)}
-  .tresi{margin-top:10px;font-size:13.5px}
-  .tresi code{background:var(--soft);border:1px solid var(--line);padding:3px 9px;border-radius:8px;font-size:14px;letter-spacing:.6px}
+  /* ---------- KATALOG PRODUK (CAROUSEL) ---------- */
+  .katalog-wrap{position:relative}
+  .grid-produk{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;padding:6px 4px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .grid-produk::-webkit-scrollbar{height:7px}
+  .grid-produk::-webkit-scrollbar-track{background:var(--green-soft);border-radius:99px}
+  .grid-produk::-webkit-scrollbar-thumb{background:#9ac7b6;border-radius:99px}
+  .grid-produk::-webkit-scrollbar-thumb:hover{background:var(--green-l)}
+  .p-card{
+    flex:0 0 248px;scroll-snap-align:start;background:#fff;border:1px solid var(--line);
+    border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(12,59,46,.05);
+    display:flex;flex-direction:column;transition:.18s;position:relative;
+  }
+  .p-card:hover{transform:translateY(-3px);border-color:#8ec0ad;box-shadow:0 14px 28px rgba(12,59,46,.1)}
+  .p-img{
+    height:152px;background:linear-gradient(135deg,#e4f2eb 0%,#f4f9f6 65%,#e8f2ec 100%);
+    display:grid;place-items:center;font-family:var(--font-head);font-size:38px;font-weight:700;color:var(--green);opacity:.85;
+    border-bottom:1px solid var(--line-soft);overflow:hidden;
+  }
+  .p-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .p-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .p-kode{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);font-weight:600}
+  .p-nama{font-family:var(--font-head);font-size:15.5px;font-weight:700;line-height:1.3;color:var(--ink)}
+  .p-desk{font-size:12.5px;color:var(--mut);flex:1;line-height:1.5}
+  .p-size{display:inline-block;width:fit-content;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--green);background:var(--green-soft);border:1px solid #c3e1d4;border-radius:999px;padding:3px 9px}
+  .p-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px}
+  .p-harga{font-family:var(--font-head);font-size:18px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+  .p-harga small{font-family:var(--font-ui);font-size:11px;font-weight:500;color:var(--mut)}
+  .p-stok{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .p-stok.ada{color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0}
+  .p-stok.banyak{color:var(--green);background:var(--green-soft);border:1px solid #c3e1d4}
+  .p-stok.habis{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca}
+  .p-beli{width:100%;margin-top:10px}
+
+  .kat-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--green);cursor:pointer;display:grid;place-items:center;font-size:22px;line-height:1;z-index:3;box-shadow:var(--shadow);transition:.15s}
+  .kat-nav:hover{border-color:var(--green);background:var(--green-soft)}
+  .kat-nav:disabled{opacity:.35;cursor:default}
+  .kat-prev{left:-14px} .kat-next{right:-14px}
+  @media(max-width:760px){.kat-nav{display:none}}
+  .kat-dots{display:flex;gap:6px;justify-content:center;margin-top:4px}
+  .kat-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+  .kat-dots i.on{background:var(--green);width:20px;border-radius:99px}
 
   /* ---------- FORM ---------- */
   .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
   @media(max-width:860px){.form-grid{grid-template-columns:1fr}}
-  .step-tag{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:10px}
-  .step-tag span{width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;font-size:11px;letter-spacing:0}
-  h3{font-family:"Playfair Display",serif;font-size:21px;margin:0 0 16px;font-weight:600}
-  label{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin:14px 0 6px}
-  input,textarea,select{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink);font-size:14px;font-family:Inter,system-ui,sans-serif;outline:none;transition:.15s}
-  input:focus,textarea:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(29,111,184,.16)}
-  input::placeholder,textarea::placeholder{color:#9db2c4}
+  .step-tag{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--green);font-weight:700;margin-bottom:10px}
+  .step-tag span{width:23px;height:23px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;box-shadow:0 0 0 4px var(--green-soft)}
+  h3{font-size:19px;margin:0 0 14px;font-weight:700;color:var(--ink)}
+  label{display:block;font-size:12.5px;color:var(--ink-2);font-weight:600;margin:14px 0 6px}
+  input,textarea,select{width:100%;background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px 13px;color:var(--ink);font-size:14px;font-family:var(--font-ui);outline:none;transition:.15s}
+  input:focus,textarea:focus,select:focus{border-color:var(--green-l);box-shadow:0 0 0 3px rgba(22,109,86,.13)}
+  input::placeholder,textarea::placeholder{color:#94a8a0}
   textarea{resize:vertical;min-height:84px}
-  .btn{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:14px;font-family:inherit;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-  .btn-primary{background:var(--brown);color:#fff}
-  .btn-primary:hover{background:#0b3a63}
-  .btn-gold{background:linear-gradient(135deg,#3b8ed6,var(--gold-d));color:#fff}
-  .btn-gold:hover{filter:brightness(1.06)}
-  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
-  .btn-ghost:hover{border-color:var(--gold);color:var(--gold-d)}
-  .btn-del{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:12px;height:46px;font-size:18px;cursor:pointer}
-  .btn-del:hover{border-color:var(--err);color:var(--err)}
-  .btn:disabled{opacity:.55;cursor:not-allowed}
+
+  .produk-empty{border:1.5px dashed #bfd8ce;border-radius:12px;padding:16px;text-align:center;color:var(--mut);font-size:13px;background:#f7fbf9;margin-bottom:10px}
+  .produk-row{display:grid;grid-template-columns:1fr 84px 76px 42px;gap:8px;align-items:center;background:#f6faf8;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+  .produk-row select{min-width:0;font-size:13px}
+  .produk-row input[type=number]{text-align:center;font-size:14px;font-weight:700;padding:10px 6px;font-variant-numeric:tabular-nums}
+  .produk-row .size-wrap select{width:100%;text-align:center;font-weight:700}
+  .produk-row .size-wrap[style*="none"]{display:none}
+  .produk-row .sub{grid-column:1/-1;font-size:12px;color:var(--mut);font-weight:500;display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:7px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .produk-row .sub b{color:var(--green);font-size:13.5px;font-family:var(--font-head);font-weight:700}
+  .produk-row .btn-del{height:40px;width:40px;padding:0;display:grid;place-items:center}
+  @media(max-width:520px){.produk-row{grid-template-columns:1fr 68px 60px 38px;gap:6px;padding:8px}}
+
+  .btn{cursor:pointer;border:1px solid transparent;border-radius:11px;padding:11px 18px;font-weight:700;font-size:13.5px;font-family:var(--font-ui);transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-primary:hover:not(:disabled){background:#0a3b2e}
+  .btn-gold{background:linear-gradient(135deg,var(--green-bright),var(--green));color:#fff;box-shadow:0 6px 16px rgba(14,79,62,.2)}
+  .btn-gold:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+  .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink-2)}
+  .btn-ghost:hover:not(:disabled){border-color:var(--green-l);color:var(--green);background:var(--green-soft)}
+  .btn-del{background:#fff;border:1px solid var(--line);color:var(--mut);border-radius:10px;cursor:pointer;font-size:16px}
+  .btn-del:hover{border-color:var(--err);color:var(--err);background:#fef2f2}
+  .btn:disabled{opacity:.52;cursor:not-allowed;transform:none}
   .add{width:100%;margin-top:2px}
-  .total{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:16px;margin-top:16px;padding:14px 16px}
-  .total .lbl{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
-  .total .val{font-family:"Playfair Display",serif;font-size:26px;font-weight:700;color:var(--brown)}
-  .total .val.sm{font-size:16px;font-family:Inter,system-ui,sans-serif;font-weight:700}
-  .hint{font-size:12px;color:var(--mut);margin-top:7px}
+
+  .total{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,var(--green-soft),#f6faf8);border:1px solid #c3e1d4;border-radius:14px;margin-top:16px;padding:14px 16px;font-variant-numeric:tabular-nums}
+  .total .lbl{color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+  .total .val{font-family:var(--font-head);font-size:24px;font-weight:800;color:var(--green)}
+  .total .val.sm{font-size:16px;font-weight:700;color:var(--ink)}
+  .hint{font-size:12px;color:var(--mut);margin-top:7px;line-height:1.5}
   .err{color:var(--err);font-size:12.5px;margin-top:7px;display:none;font-weight:600}
   .ok{color:var(--ok);font-size:12.5px;margin-top:7px;display:none;font-weight:600}
-  .drop{border:1.5px dashed #bcd3e8;border-radius:14px;padding:20px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer;background:var(--soft);transition:.15s}
-  .drop:hover{border-color:var(--gold);background:#f2f8fd}
-  .drop.has{border-color:var(--ok);color:var(--ink)}
+  .drop{border:1.5px dashed #a8cec0;border-radius:13px;padding:20px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer;background:#f7fbf9;transition:.15s}
+  .drop:hover{border-color:var(--green-l);background:var(--green-soft);color:var(--green)}
+  .drop.has{border-color:var(--ok);color:var(--ink);background:#f0fdf4}
   .drop img{max-width:100%;max-height:220px;border-radius:10px;margin-top:10px;border:1px solid var(--line)}
-  .steps{font-size:12.5px;color:var(--mut);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+  .steps{font-size:12.5px;color:var(--ink-2);background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:12px;padding:11px 13px;margin-bottom:12px}
   .sep{border:0;border-top:1px solid var(--line);margin:22px 0}
 
+  /* ---------- TRACKING ---------- */
+  .track{display:flex;gap:10px;flex-wrap:wrap}
+  .track input{flex:1;min-width:220px;font-family:var(--font-mono);font-size:13.5px}
+  .track-info{display:none;margin-top:18px;border-top:1px solid var(--line);padding-top:16px;font-variant-numeric:tabular-nums}
+  .tin{display:grid;grid-template-columns:140px 1fr;gap:7px 12px;font-size:13.5px}
+  .tin b{color:var(--mut);font-weight:600}
+  .tstep{display:flex;align-items:center;gap:10px;font-size:13px;margin:7px 0;color:var(--mut)}
+  .tstep i{width:10px;height:10px;border-radius:50%;background:#d8e5df;display:inline-block;flex:0 0 auto}
+  .tstep.done{color:var(--ink)}
+  .tstep.done i{background:var(--ok)}
+  .tstep.cur i{background:var(--gold);box-shadow:0 0 0 5px rgba(196,146,52,.22)}
+  .tresi{margin-top:12px;font-size:13.5px}
+  .tresi code{font-family:var(--font-mono);background:var(--green-soft);border:1px solid #c3e1d4;padding:4px 10px;border-radius:8px;font-size:13.5px;color:var(--green);font-weight:600}
+
   /* ---------- FOOTER ---------- */
-  footer{margin-top:44px;border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);font-size:12.5px}
+  footer{margin-top:46px;border-top:1px solid var(--line);background:#fff;padding:24px 0 32px;color:var(--mut);font-size:12.5px}
   footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
-  footer a{text-decoration:none;font-weight:600}
-  footer a.mini-admin{color:#a9bfd0;font-weight:500}
+  footer a{text-decoration:none;font-weight:600;color:var(--green)}
+  footer a.mini-admin{color:var(--mut)}
+  footer a.mini-admin:hover{color:var(--green)}
 
   /* ---------- TOAST ---------- */
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#0f2b45;color:#fff;padding:13px 18px;border-radius:14px;font-size:14px;transition:.25s;z-index:99;max-width:92vw;box-shadow:0 14px 34px rgba(0,0,0,.25)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#0c3b2e;color:#fff;padding:12px 18px;border-radius:12px;font-size:13.5px;font-weight:500;transition:.25s;z-index:99;max-width:92vw;box-shadow:0 14px 34px rgba(12,59,46,.3)}
   .toast.show{transform:translateX(-50%) translateY(0)}
-  .toast.bad{background:var(--err)}
-  .toast.good{background:var(--ok)}
-  .spinner{width:16px;height:16px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
+  .toast.bad{background:var(--err)} .toast.good{background:var(--ok)}
+  .spinner{width:15px;height:15px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
-  /* =========================================================
-     AKSEN BATIK TIPIS (motif halus, dekoratif)
-     ========================================================= */
-  :root{
-    --batic-parang: repeating-linear-gradient(115deg,
-      rgba(29,111,184,.10) 0 1px, transparent 1px 7px);
-    --batic-kawung: radial-gradient(circle at 50% 50%,
-      rgba(29,111,184,.12) 0 2px, transparent 2.5px 7px);
-    --batic-kawung2: radial-gradient(circle at 0 0,
-      rgba(15,76,129,.09) 0 2px, transparent 2.5px 7px);
-    --batic-line: rgba(29,111,184,.16);
-  }
-
-  /* garis tipis emas di bawah topbar */
-  .nav{border-bottom:1px solid var(--line);position:relative}
-  .nav::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
-    background:linear-gradient(90deg,transparent,var(--batic-line) 12%,var(--batic-line) 88%,transparent)}
-
-  /* motif sangat halus di latar hero */
-  .hero{position:relative}
-  .hero::before{content:"";position:absolute;inset:-30px -40px;pointer-events:none;
-    background-image:var(--batic-parang),var(--batic-kawung);
-    background-size:auto,18px 18px;opacity:.55;
-    -webkit-mask-image:radial-gradient(120% 90% at 50% 20%,#000 0 35%,transparent 78%);
-            mask-image:radial-gradient(120% 90% at 50% 20%,#000 0 35%,transparent 78%);
-    z-index:-1}
-
-  /* garis batik tipis di card & panel */
-  .card{position:relative;overflow:hidden}
-  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
-    background-image:var(--batic-parang);opacity:.9;pointer-events:none}
-  .card::after{content:"";position:absolute;right:-30px;bottom:-30px;width:170px;height:170px;
-    border-radius:50%;pointer-events:none;opacity:.55;
-    background-image:var(--batic-kawung2);background-size:16px 16px;
-    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0 45%,transparent 78%);
-            mask-image:radial-gradient(circle at 50% 50%,#000 0 45%,transparent 78%)}
-
-  /* garis tipis di section-head */
-  .section-head h2{position:relative;padding-bottom:8px}
-  .section-head h2::after{content:"";position:absolute;left:0;bottom:0;width:46px;height:2px;
-    background-image:var(--batic-parang);opacity:.9}
-
-  /* garis tipis di footer */
-  footer{position:relative}
-  footer::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;
-    background-image:var(--batic-parang);opacity:.75}
-
-  /* aksen tipis pada step-tag & badge hero */
-  .step-tag span{box-shadow:0 0 0 1px rgba(29,111,184,.35), 0 0 0 4px rgba(29,111,184,.10)}
-  .art .badge{border-top:2px solid var(--batic-line)}
-
 </style>
 </head>
 <body>
+<div class="top-stripe"></div>
 
 <nav class="nav">
   <div class="wrap">
     <a class="brand" href="#">
-      <span class="mark"><img src="assets/logo.png" alt="Logo DWP BMKG" class="mark-img"></span>
-      <span><b id="judulApp">Official Batik BMKG</b><small>DWP BMKG</small></span>
+      <span class="mark"><img src="assets/logo.png" alt="Logo DWP BMKG"></span>
+      <span><b id="judulApp">Official Batik BMKG</b><small>Dharma Wanita Persatuan BMKG</small></span>
     </a>
     <div class="nav-links">
-      <a href="#produk">Produk</a>
-      <a href="#lacak">Lacak Pesanan</a>
+      <a href="#katalog">Katalog</a>
       <a href="#pesan">Pesan Sekarang</a>
-      <a href="admin.html" class="mini-admin">Admin</a>
+      <a href="#lacak">Lacak Pesanan</a>
+      <a href="admin.html" class="mini-admin">Panel Admin</a>
     </div>
   </div>
 </nav>
@@ -270,25 +249,44 @@
   <!-- HERO -->
   <section class="hero" id="produk">
     <div>
-      <div class="kicker">Koleksi Meteo · Batik BMKG</div>
-      <h1>Batik seragam dengan <em style="color:var(--gold);font-style:normal">sentuhan khas</em></h1>
-      <p id="descHero">Kain batik printing premium, nyaman dipakai harian &amp; seragam. Pesan custom ukuran — data langsung masuk ke admin.</p>
+      <div class="kicker">DWP BMKG · Koleksi Resmi</div>
+      <h1>Pemesanan <em>Batik Resmi</em> yang Rapi &amp; Mudah</h1>
+      <p id="descHero">Kain batik printing berkualitas, jilbab seragam, hingga perlengkapan DWP BMKG. Pesan langsung secara daring, pantau stok real-time &amp; lacak status pengiriman.</p>
       <div class="price"><b id="hargaHero">Rp 0</b><span id="hargaHeroNote">mulai per pcs</span></div>
       <div class="cta">
         <a class="btn btn-gold" href="#pesan" style="text-decoration:none">Pesan Sekarang</a>
         <a class="btn btn-ghost" href="#lacak" style="text-decoration:none">Lacak Pesanan</a>
       </div>
     </div>
-    <div class="art" aria-hidden="true">
-      <div class="badge"><b>Handmade Print</b>Nyaman · Premium · Seragam</div>
+
+    <div class="art" aria-label="Informasi Resmi DWP BMKG">
+      <div class="art-top">
+        <img src="assets/logo.png" alt="Logo DWP BMKG" class="art-logo">
+        <div class="art-org">
+          Dharma Wanita Persatuan
+          <small>BADAN METEOROLOGI, KLIMATOLOGI, DAN GEOFISIKA</small>
+        </div>
+      </div>
+
+      <div class="art-promo">
+        <div class="p-tag">Promo Khusus</div>
+        <b>Beli ≥ 10 pcs Kain Batik DWP BMKG 3M</b>
+        <span>Gratis bonus +1 pcs langsung dihitung otomatis pada formulir pesanan.</span>
+      </div>
+
+      <div class="art-badges">
+        <span>Stok Real-Time</span>
+        <span>Bukti Digital</span>
+        <span>Lacak Resi</span>
+      </div>
     </div>
   </section>
 
-  <!-- KATALOG PRODUK (geser kiri-kanan) -->
+  <!-- KATALOG PRODUK -->
   <section class="section" id="katalog">
     <div class="section-head">
-      <div><div class="tag">Katalog</div><h2>Pilih produk batik kamu</h2></div>
-      <div class="hint" style="margin:0">Geser ke kiri / kanan untuk lihat semua produk</div>
+      <div><div class="tag">Katalog Produk</div><h2>Pilih produk batik resmi</h2></div>
+      <div class="hint" style="margin:0">Geser ke kiri / kanan untuk melihat semua koleksi</div>
     </div>
     <div class="katalog-wrap">
       <button type="button" class="kat-nav kat-prev" id="katPrev" aria-label="Sebelumnya">&lsaquo;</button>
@@ -297,7 +295,8 @@
     </div>
     <div class="kat-dots" id="katDots"></div>
   </section>
-  <!-- FORM (utama — pembeli langsung di sini) -->
+
+  <!-- FORM PEMESANAN -->
   <section class="section" id="pesan">
     <div class="section-head">
       <div><div class="tag">Formulir Pesanan</div><h2>Pesan batik sekarang</h2></div>
@@ -307,27 +306,25 @@
       <!-- KIRI -->
       <div class="card">
         <div class="step-tag"><span>1</span> Data Pemesan</div>
-        <h3>Nama &amp; alamat pengiriman</h3>
+        <h3>Identitas &amp; alamat pengiriman</h3>
 
         <label for="nama">Nama Pemesan *</label>
-        <input id="nama" name="nama" placeholder="Contoh: Budi Santoso" required>
+        <input id="nama" name="nama" placeholder="Contoh: Ibu Budi Santoso" required>
 
         <label for="hp">No. HP / WhatsApp *</label>
         <input id="hp" name="hp" inputmode="tel" placeholder="08xxxxxxxxxx" required>
 
         <label for="alamat">Alamat Pengiriman Lengkap *</label>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-bottom:8px">
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px">
           <button type="button" class="btn btn-ghost" id="btnPickLoc" style="padding:9px 12px;font-size:12.5px">Pilih lokasi di peta</button>
           <button type="button" class="btn btn-ghost" id="btnLoc" style="padding:9px 12px;font-size:12.5px">Lokasi saya</button>
         </div>
         <div id="locMap" style="height:220px;border-radius:12px;border:1px solid var(--line);overflow:hidden;display:none;margin-bottom:8px"></div>
-        <div style="display:flex;gap:8px;align-items:flex-start">
-          <textarea id="alamat" name="alamat" placeholder="Jalan, No. rumah, RT/RW, Kelurahan, Kecamatan, Kota, Kode Pos" required style="flex:1"></textarea>
-          </div>
-        <div class="hint" id="locInfo" style="margin-top:6px">Klik <b>📍 Lokasi</b> untuk mendeteksi kota kamu otomatis (perkiraan dari IP).</div>
+        <textarea id="alamat" name="alamat" placeholder="Jalan, No. rumah, Kantor/UPT, Kelurahan, Kecamatan, Kota, Kode Pos" required></textarea>
+        <div class="hint" id="locInfo">Klik <b>Lokasi saya</b> untuk mendeteksi kota otomatis.</div>
 
         <label for="catatan">Catatan (opsional)</label>
-        <input id="catatan" name="catatan" placeholder="Contoh: kirim sore, ukuran agak longgar">
+        <input id="catatan" name="catatan" placeholder="Contoh: kirim ke kantor, titip resepsionis">
       </div>
 
       <!-- KANAN -->
@@ -335,10 +332,10 @@
         <div class="step-tag"><span>2</span> Pesanan &amp; Produk</div>
         <h3>Produk &amp; jumlah pesanan</h3>
 
-        <div id="produkEmpty" class="produk-empty">Belum ada produk dipilih. Klik <b>Pilih produk</b> pada kartu katalog di atas, atau tekan <b>+ Tambah produk lain</b>.</div>
+        <div id="produkEmpty" class="produk-empty">Belum ada produk dipilih. Klik <b>Pilih produk</b> pada katalog di atas, atau tekan <b>+ Tambah produk lain</b>.</div>
         <div id="produkList"></div>
         <button type="button" class="btn btn-ghost add" id="addProduk">+ Tambah produk lain</button>
-        <div class="hint" id="hintMin">Isi jumlah per produk. Produk <b>Baju Batik</b> punya pilihan ukuran <b>S / M / L / XL / XXL</b>. Tekan <b>+ Tambah produk lain</b> untuk menggabungkan beberapa produk dalam satu pesanan.</div>
+        <div class="hint" id="hintMin">Produk <b>Baju Batik</b> menampilkan pilihan ukuran <b>S / M / L / XL / XXL</b>. Anda dapat menggabungkan beberapa produk dalam 1 pesanan.</div>
 
         <div class="total">
           <div>
@@ -350,16 +347,16 @@
             <div class="val" id="totalBayar">Rp 0</div>
           </div>
         </div>
-        <div class="ok" id="bonusInfo" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:#e6f3ec;border:1px solid #b9dfca"></div>
+        <div class="ok" id="bonusInfo" style="margin-top:8px;padding:9px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0"></div>
 
         <hr class="sep">
 
         <div class="step-tag"><span>3</span> Bukti Pembayaran</div>
-        <h3>Upload bukti bayar</h3>
+        <h3>Konfirmasi &amp; upload bukti bayar</h3>
         <div class="steps" id="stepsInfo">
-          Setelah menekan <b>Kirim Pesanan</b>, kamu akan mendapatkan nomor pesanan &amp; total bayar.
-          Lalu upload bukti transfer di sini dan tekan <b>Kirim Bukti</b>.
-          <div id="bankInfoBox" style="margin-top:6px;font-weight:600;color:var(--ink);display:none"></div>
+          Setelah menekan <b>Kirim Pesanan</b>, Anda akan mendapatkan nomor pesanan &amp; total bayar.
+          Selanjutnya upload bukti transfer di bawah ini dan tekan <b>Kirim Bukti</b>.
+          <div id="bankInfoBox" style="margin-top:6px;font-weight:700;color:var(--green);display:none"></div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
@@ -389,11 +386,11 @@
           <div id="dropText">Ketuk / klik untuk memilih foto bukti bayar</div>
           <input type="file" id="bukti" accept="image/*" hidden>
         </div>
-        <div class="hint">Foto otomatis dikompres agar jelas dilihat admin &amp; rapi tersimpan di Google Sheet.</div>
+        <div class="hint">Foto dikompres otomatis agar tetap jelas dilihat admin &amp; rapi tersimpan.</div>
         <div class="err" id="errBukti">Bukti bayar wajib dipilih.</div>
 
         <button type="submit" class="btn btn-gold" id="btnKirim" style="width:100%;margin-top:16px">Kirim Pesanan</button>
-        <a id="waNotif" class="btn btn-ghost" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:10px;display:none;text-decoration:none">📲 Kirim Notifikasi ke Admin via WhatsApp</a>
+        <a id="waNotif" class="btn btn-ghost" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:10px;display:none;text-decoration:none">Kirim Notifikasi ke Admin via WhatsApp</a>
         <div class="hint" id="setelahKirim"></div>
         <div class="err" id="errForm"></div>
         <div class="ok" id="okMsg"></div>
@@ -401,14 +398,14 @@
     </form>
   </section>
 
-  <!-- TRACKING (di bawah form) -->
+  <!-- TRACKING -->
   <section class="section" id="lacak">
     <div class="section-head">
-      <div><div class="tag">Sudah pesan?</div><h2>Lacak pesanan kamu</h2></div>
+      <div><div class="tag">Status Pesanan</div><h2>Lacak pesanan Anda</h2></div>
     </div>
     <div class="card">
       <div class="track">
-        <input id="trackNo" placeholder="Masukkan No. Pesanan (contoh: BB-20261230-0001)">
+        <input id="trackNo" placeholder="Masukkan No. Pesanan (contoh: BB-20261207-0001)">
         <button class="btn btn-primary" type="button" id="btnTrack">Lacak</button>
       </div>
       <div class="err" id="trackErr"></div>
@@ -419,10 +416,11 @@
 
 <footer>
   <div class="wrap">
-    <span>© <span id="tahun"></span> Official Batik BMKG · DWP BMKG</span>
-    <span><a href="admin.html" class="mini-admin">Admin</a></span>
+    <span>© <span id="tahun"></span> Official Batik BMKG · Dharma Wanita Persatuan BMKG</span>
+    <span><a href="admin.html" class="mini-admin">Panel Admin</a></span>
   </div>
 </footer>
+
 <div class="toast" id="toast"></div>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

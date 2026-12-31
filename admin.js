@@ -325,7 +325,7 @@
         found++;
         const m = L.circleMarker([geo.lat, geo.lon], {
           radius: 7 + Math.min(18, data.pcs * 0.45),
-          color: "#0f4c81", weight: 2, fillColor: "#1d6fb8", fillOpacity: 0.42
+          color: "#0e4f3e", weight: 2, fillColor: "#198754", fillOpacity: 0.42
         });
         m.bindPopup(
           "<b>" + esc(kota) + "</b><br>" +
@@ -626,56 +626,74 @@
     simpanUpdate("Batal");
   };
 
-  /* ---------- PRODUK, STOK & FOTO ---------- */
-  function buatFotoItem(p, box, reload) {
-    const item = document.createElement("div");
-    item.className = "foto-item";
-
-    const thumb = document.createElement("div");
-    thumb.className = "foto-thumb";
-    if (p.gambar) {
-      const im = document.createElement("img");
-      im.src = p.gambar; im.alt = p.nama || p.kode;
-      thumb.appendChild(im);
-    } else {
-      thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
-    }
+  /* ---------- PRODUK, STOK & FOTO (CARD GRID ELEGAN) ---------- */
+  function buatFotoItem(p, grid, reload) {
+    const card = document.createElement("article");
+    card.className = "prd-card";
 
     const baju = String(p.tipe || "kain").toLowerCase() === "baju";
-    const stokTxt = (p.stok === null || p.stok === undefined || p.stok === "")
-      ? "Tak terbatas"
-      : ("Stok akhir: <b>" + p.stok + "</b> (awal " + (p.stok_awal ?? 0) + ", terjual " + (p.terjual ?? 0) + (p.bonus ? ", bonus " + p.bonus : "") + ")");
+    const isUnlim = p.stok === null || p.stok === undefined || p.stok === "";
+    const stokNum = isUnlim ? null : Number(p.stok) || 0;
+    const stokClass = isUnlim ? "st-unlim" : (stokNum <= 20 ? "st-low" : "st-ok");
+    const stokLabel = isUnlim ? "Tak terbatas" : (stokNum <= 0 ? "Stok Habis" : (stokNum <= 20 ? "Sisa " + stokNum : "Stok " + stokNum));
 
-    const info = document.createElement("div");
-    info.className = "foto-info";
-    info.innerHTML =
-      '<b>' + esc(p.nama || p.kode) + '</b>' +
-      '<small><span class="mono">' + esc(p.kode || "") + '</span> · <b>' + rp(p.harga) + '</b></small>' +
-      '<small>' + stokTxt + ' · Tipe: <b>' + (baju ? "Baju (S–XXL)" : "Kain / lainnya") + '</b></small>';
+    const media = document.createElement("div");
+    media.className = "prd-media";
+    if (p.gambar) {
+      const im = document.createElement("img");
+      im.src = p.gambar; im.alt = p.nama || p.kode; im.loading = "lazy";
+      media.appendChild(im);
+    } else {
+      const ini = document.createElement("div");
+      ini.className = "prd-initial";
+      ini.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+      media.appendChild(ini);
+    }
 
-    const acts = document.createElement("div");
-    acts.className = "foto-acts";
+    const badges = document.createElement("div");
+    badges.className = "prd-badges";
+    badges.innerHTML =
+      '<span class="prd-badge ' + (baju ? "type-baju" : "type-kain") + '">' + (baju ? "Baju S–XXL" : "Kain / Lainnya") + '</span>' +
+      '<span class="prd-badge ' + stokClass + '">' + stokLabel + '</span>';
+    media.appendChild(badges);
+
+    const body = document.createElement("div");
+    body.className = "prd-body";
+    body.innerHTML =
+      '<div class="prd-kode">' + esc(p.kode || "") + '</div>' +
+      '<div class="prd-nama">' + esc(p.nama || p.kode) + '</div>' +
+      '<div class="prd-harga">' + rp(p.harga) + ' <small>/ pcs</small></div>' +
+      '<div class="prd-metrics">' +
+        '<div><div class="m-lbl">Awal</div><div class="m-val">' + (isUnlim ? "—" : (p.stok_awal ?? 0)) + '</div></div>' +
+        '<div><div class="m-lbl">Terjual</div><div class="m-val">' + (p.terjual ?? 0) + '</div></div>' +
+        '<div><div class="m-lbl">Bonus</div><div class="m-val">' + (p.bonus ?? 0) + '</div></div>' +
+      '</div>';
+
+    const foot = document.createElement("div");
+    foot.className = "prd-foot";
 
     const input = document.createElement("input");
     input.type = "file"; input.accept = "image/*";
 
     const btnUp = document.createElement("button");
-    btnUp.type = "button"; btnUp.className = "btn btn-primary btn-sm"; btnUp.textContent = "Upload Foto";
-
-    const btnDel = document.createElement("button");
-    btnDel.type = "button"; btnDel.className = "btn btn-ghost btn-sm"; btnDel.textContent = "Hapus Foto";
-    btnDel.style.display = p.gambar ? "" : "none";
+    btnUp.type = "button"; btnUp.className = "btn btn-primary btn-sm btn-up"; btnUp.textContent = p.gambar ? "Ganti Foto" : "Upload Foto";
 
     const btnTipe = document.createElement("button");
     btnTipe.type = "button"; btnTipe.className = "btn btn-ghost btn-sm";
-    btnTipe.textContent = baju ? "Jadikan Kain" : "Jadikan Baju";
+    btnTipe.textContent = baju ? "→ Kain" : "→ Baju";
+    btnTipe.title = baju ? "Ubah ke tipe Kain (tanpa ukuran)" : "Ubah ke tipe Baju (ukuran S–XXL)";
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button"; btnDel.className = "btn btn-err btn-sm"; btnDel.textContent = "Hapus";
+    btnDel.title = "Hapus foto produk";
+    btnDel.style.display = p.gambar ? "" : "none";
 
     btnUp.onclick = () => input.click();
     input.onchange = async () => {
       const f = input.files[0];
       if (!f) return;
       if (f.size > 10 * 1024 * 1024) { toast("Ukuran maksimal 10 MB", "bad"); input.value = ""; return; }
-      btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span> Menyimpan…';
+      btnUp.disabled = true; btnUp.innerHTML = '<span class="spinner"></span> Simpan…';
       try {
         const imgData = await kompresGambar(f);
         const out = await api({
@@ -684,16 +702,18 @@
           nama_file: imgData.nama_file, thumb_data: imgData.thumb_data, chunks: imgData.chunks
         });
         p.gambar = out.gambar || imgData.thumb_data;
-        thumb.innerHTML = "";
-        const im = document.createElement("img");
-        im.src = p.gambar; im.alt = p.nama || p.kode;
-        thumb.appendChild(im);
+        const oldIni = media.querySelector(".prd-initial"); if (oldIni) oldIni.remove();
+        let im = media.querySelector("img");
+        if (!im) { im = document.createElement("img"); im.alt = p.nama || p.kode; media.insertBefore(im, badges); }
+        im.src = p.gambar;
+        btnUp.textContent = "Ganti Foto";
         btnDel.style.display = "";
         toast("Foto " + (p.nama || p.kode) + " tersimpan di Google Sheet ✓", "good");
       } catch (e) {
         toast(e.message || "Gagal simpan foto", "bad");
+        btnUp.textContent = p.gambar ? "Ganti Foto" : "Upload Foto";
       } finally {
-        btnUp.disabled = false; btnUp.textContent = "Upload Foto";
+        btnUp.disabled = false;
         input.value = "";
       }
     };
@@ -703,8 +723,12 @@
       try {
         await api({ aksi: "saveProdukFoto", kode: p.kode, hapus_foto: true });
         p.gambar = "";
-        thumb.innerHTML = "";
-        thumb.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+        const im = media.querySelector("img"); if (im) im.remove();
+        const ini = document.createElement("div");
+        ini.className = "prd-initial";
+        ini.textContent = String(p.nama || "P").trim().charAt(0).toUpperCase();
+        media.insertBefore(ini, badges);
+        btnUp.textContent = "Upload Foto";
         btnDel.style.display = "none";
         toast("Foto dihapus", "good");
       } catch (e) {
@@ -727,9 +751,9 @@
       }
     };
 
-    acts.append(input, btnUp, btnDel, btnTipe);
-    item.append(thumb, info, acts);
-    box.appendChild(item);
+    foot.append(input, btnUp, btnTipe, btnDel);
+    card.append(media, body, foot);
+    grid.appendChild(card);
   }
 
   async function renderFotoProduk() {
@@ -755,8 +779,10 @@
 
     box.innerHTML = "";
     const bar = document.createElement("div");
-    bar.className = "row-actions";
-    bar.style.marginBottom = "12px";
+    bar.className = "prd-toolbar";
+    const meta = document.createElement("div");
+    meta.className = "mut num";
+    meta.innerHTML = "<b>" + produk.length + "</b> produk terdaftar di tab <b>ProdukStok</b>";
 
     const btnAdd = document.createElement("button");
     btnAdd.type = "button"; btnAdd.className = "btn btn-primary btn-sm";
@@ -783,10 +809,13 @@
         toast(e.message || "Gagal tambah produk", "bad");
       }
     };
-    bar.appendChild(btnAdd);
+    bar.append(meta, btnAdd);
     box.appendChild(bar);
 
-    produk.forEach((p) => buatFotoItem(p, box, renderFotoProduk));
+    const grid = document.createElement("div");
+    grid.className = "foto-grid";
+    produk.forEach((p) => buatFotoItem(p, grid, renderFotoProduk));
+    box.appendChild(grid);
   }
 
   /* ---------- navigasi sidebar ---------- */

@@ -691,7 +691,7 @@
   /* ---------- 8. Pilih file bukti ---------- */
   const drop = $("drop"), inputBukti = $("bukti");
   drop.addEventListener("click", () => inputBukti.click());
-  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#1d6fb8"; });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.style.borderColor = "#166d56"; });
   drop.addEventListener("dragleave", () => { drop.style.borderColor = ""; });
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.style.borderColor = "";
