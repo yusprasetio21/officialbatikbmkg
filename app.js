@@ -160,10 +160,14 @@
 
   /* ---------- 1e. Boutique Hero Spotlight Slider ---------- */
   const SLIDER_KEY = "batik_hero_slides";
+  const BANNER_FOTO_CACHE_KEY = "batik_banner_fotos";
+  let BANNER_FOTOS = {};
+  try { BANNER_FOTOS = JSON.parse(localStorage.getItem(BANNER_FOTO_CACHE_KEY) || "{}") || {}; } catch (e) { BANNER_FOTOS = {}; }
+
   let HERO_SLIDES = Array.isArray(C.HERO_SLIDES) && C.HERO_SLIDES.length
-    ? C.HERO_SLIDES.slice()
+    ? C.HERO_SLIDES.map((s, i) => Object.assign({ foto_id: "SL-" + (i + 1) }, s))
     : [
-        { badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium yang halus dan nyaman.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }
+        { foto_id: "SL-1", badge: "Paling Diminati", title: "Kain Batik DWP BMKG 3M", desc: "Motif resmi printing premium yang halus dan nyaman.", kode: "BATIK BMKG-3M", cta: "Pesan Sekarang", aktif: true }
       ];
   let scIdx = 0, scTimer = null, scProg = 0, scPaused = false;
   const SC_DURATION = 5200;
@@ -230,9 +234,12 @@
 
       const media = document.createElement("div");
       media.className = "sc-media";
-      if (p && p.gambar) {
+      const customFotoId = String(s.foto_id || ("SL-" + (i + 1))).toUpperCase();
+      const customBannerUrl = BANNER_FOTOS[customFotoId] || "";
+      const finalImg = customBannerUrl || (p && p.gambar) || "";
+      if (finalImg) {
         const im = document.createElement("img");
-        im.className = "sc-photo"; im.src = p.gambar; im.alt = p.nama || s.title;
+        im.className = "sc-photo"; im.src = finalImg; im.alt = s.title || (p ? p.nama : "Banner");
         media.appendChild(im);
       } else {
         media.innerHTML =
@@ -990,6 +997,17 @@
     initCarousel();
   }
 
+  async function muatBannerFotosPublik() {
+    if (!getWebAppUrl()) return;
+    try {
+      const out = await kirimKeSheet({ secret: C.SECRET, aksi: "getBannerFotos" });
+      if (out && out.fotos) {
+        BANNER_FOTOS = Object.assign({}, out.fotos);
+        renderHeroSlider();
+      }
+    } catch (e) { /* abaikan bila backend belum diupdate */ }
+  }
+
   /* ---------- 10. Init ---------- */
   renderHargaHero();
   renderKatalog();
@@ -999,4 +1017,5 @@
   setEmpty();
   muatPengaturanPublik();
   muatFotoProduk();
+  muatBannerFotosPublik();
 })();

@@ -76,6 +76,8 @@ var ADMIN_ACTIONS = {
   update: true,
   saveSettings: true,
   saveProdukFoto: true,
+  deleteProduk: true,
+  saveBannerFoto: true,
   getBukti: true,
   addManualOrder: true
 };
@@ -110,6 +112,7 @@ function doPost(e) {
     if (aksi === "bukti")          return aksiBukti_(data);
     if (aksi === "track")          return aksiTrack_(data);
     if (aksi === "getProduk")      return aksiGetProduk_();
+    if (aksi === "getBannerFotos") return aksiGetBannerFotos_();
     if (aksi === "getSettings")    return aksiGetSettings_(false);
 
     // Admin actions
@@ -119,6 +122,8 @@ function doPost(e) {
     if (aksi === "getSettingsAdmin") return aksiGetSettings_(true);
     if (aksi === "saveSettings")   return aksiSaveSettings_(data);
     if (aksi === "saveProdukFoto") return aksiSaveProdukFoto_(data);
+    if (aksi === "deleteProduk")   return aksiDeleteProduk_(data);
+    if (aksi === "saveBannerFoto") return aksiSaveBannerFoto_(data);
 
     return json_({ ok: false, error: "Aksi tidak dikenal: " + aksi });
   } catch (err) {
@@ -347,6 +352,66 @@ function aksiSaveProdukFoto_(data) {
   }
 
   return json_({ ok: true, kode: kode, tipe: tipe });
+}
+
+/* Hapus produk dari tab ProdukStok (+ hapus fotonya di BuktiBayar) */
+function aksiDeleteProduk_(data) {
+  var kode = String(data.kode || "").trim();
+  if (!kode) return json_({ ok: false, error: "Kode produk kosong." });
+
+  var sh = getSheet_(SHEET_PRODUK, HEADERS_PRODUK);
+  var last = barisTerakhir_(sh, 1);
+  if (last < 2) return json_({ ok: false, error: "Produk tidak ditemukan." });
+
+  var kol = sh.getRange(2, 1, last - 1, 1).getValues();
+  var r = 0;
+  for (var i = 0; i < kol.length; i++) {
+    if (String(kol[i][0] || "").trim().toLowerCase() === kode.toLowerCase()) {
+      r = i + 2;
+      break;
+    }
+  }
+  if (!r) return json_({ ok: false, error: "Produk tidak ditemukan: " + kode });
+
+  sh.deleteRow(r);
+  hapusBukti_(kode, "produk");
+  return json_({ ok: true, kode: kode });
+}
+
+/* Ambil semua foto banner (versi tajam) untuk slider halaman utama */
+function aksiGetBannerFotos_() {
+  var map = {};
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_BUKTI);
+  if (!sh) return json_({ ok: true, fotos: map });
+  var last = barisTerakhir_(sh, 1);
+  if (last < 2) return json_({ ok: true, fotos: map });
+  var vals = sh.getRange(2, 1, last - 1, HEADERS_BUKTI.length).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var ref = String(vals[i][0] || "").trim().toUpperCase();
+    var tp = String(vals[i][2] || "").trim().toLowerCase();
+    if (ref && tp === "banner") {
+      var full = String(vals[i][5] || "") + String(vals[i][6] || "") + String(vals[i][7] || "") + String(vals[i][8] || "");
+      if (!full) full = String(vals[i][4] || "");
+      if (full) map[ref] = full;
+    }
+  }
+  return json_({ ok: true, fotos: map });
+}
+
+/* Simpan atau hapus foto banner slider di tab BuktiBayar */
+function aksiSaveBannerFoto_(data) {
+  var refId = String(data.ref_id || "").trim().toUpperCase();
+  if (!refId) return json_({ ok: false, error: "ID banner kosong." });
+  if (data.hapus_foto) {
+    hapusBukti_(refId, "banner");
+    return json_({ ok: true, ref_id: refId, data_url: "" });
+  }
+  var thumb = String(data.thumb_data || "");
+  var chunks = Array.isArray(data.chunks) ? data.chunks : [];
+  if (!thumb && !chunks.length) return json_({ ok: false, error: "Data foto banner kosong." });
+  simpanBuktiKeSheet_(refId, "banner", String(data.nama_file || "banner.jpg"), thumb, chunks);
+  var full = chunks.length ? chunks.join("") : thumb;
+  return json_({ ok: true, ref_id: refId, data_url: full });
 }
 
 /* =========================================================
