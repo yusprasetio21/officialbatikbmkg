@@ -221,14 +221,14 @@
         if (akurat) dariGps++;
         const m = L.circleMarker([geo.lat, geo.lon], {
           radius: 8 + Math.min(18, data.pcs * 1.6),
-          color: akurat ? "#2f7d5b" : "#b8863b", weight: 2,
-          fillColor: akurat ? "#2f7d5b" : "#b8863b", fillOpacity: .45
+          color: akurat ? "#2f7d5b" : "#1d6fb8", weight: 2,
+          fillColor: akurat ? "#2f7d5b" : "#1d6fb8", fillOpacity: .45
         });
         m.bindPopup(
           "<b>" + esc(kota) + "</b><br>" +
           "Total: <b>" + data.pcs + " pcs</b> · " + rp(data.total) + "<br>" +
           "Pembeli: " + esc(data.nama.join(", ")) +
-          '<br><span style="color:#8b98a9">' + (akurat ? "lokasi dari pembeli" : "estimasi dari alamat") + '</span>'
+          '<br><span style="color:#7b93a8">' + (akurat ? "lokasi dari pembeli" : "estimasi dari alamat") + '</span>'
         );
         m.addTo(markerLayer);
       }
@@ -306,8 +306,8 @@
       '<b>Lokasi</b><span>' + (function () {
         const lk = lokasiPesanan(r);
         return lk.lat
-          ? '<a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#9a6f2c;font-weight:600">Buka di Google Maps ↗</a>'
-          : '<span style="color:#7a6f66">tidak ada koordinat (pakai tebakan kota)</span>';
+          ? '<a href="https://www.google.com/maps?q=' + lk.lat + ',' + lk.lon + '" target="_blank" rel="noopener" style="color:#0f4c81;font-weight:600">Buka di Google Maps ↗</a>'
+          : '<span style="color:#5b7183">tidak ada koordinat (pakai tebakan kota)</span>';
       })() + '</span>' +
       '<b>Ukuran</b><span>' + esc(r.ukuran) + '</span>' +
       '<b>Total</b><span>' + rp(r.total) + ' (' + r.pcs + ' pcs × ' + rp(r.harga) + ')</span>' +
