@@ -21,9 +21,33 @@
   /* ---------- 1. Katalog produk & aturan bonus ---------- */
   const PRODUK = Array.isArray(C.PRODUK) ? C.PRODUK.map((p) => Object.assign({}, p)) : [];
   const BONUS = Object.assign({ kode: "BATIK BMKG-3M", minQty: 10, bonusQty: 1 }, C.BONUS || {});
+  const EVENT_KEY = "batik_bonus_events";
+  let BONUS_EVENTS = [];
+  try {
+    const rawEv = localStorage.getItem(EVENT_KEY);
+    if (rawEv) {
+      const parsedEv = JSON.parse(rawEv);
+      if (Array.isArray(parsedEv)) BONUS_EVENTS = parsedEv;
+    }
+  } catch (e) {}
+
   const UKURAN_BAJU = Array.isArray(C.UKURAN_BAJU) && C.UKURAN_BAJU.length
     ? C.UKURAN_BAJU
     : ["S", "M", "L", "XL", "XXL"];
+
+  function todayIsoLocal() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  function formatTglShort(iso) {
+    if (!iso || String(iso).length < 10) return "";
+    const p = String(iso).slice(0, 10).split("-");
+    const b = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    return parseInt(p[2], 10) + " " + (b[parseInt(p[1], 10) - 1] || p[1]);
+  }
 
   function produkByKode(kode) {
     const k = String(kode || "").toUpperCase();
@@ -32,12 +56,55 @@
   function isBaju(p) { return !!p && String(p.tipe || "").toLowerCase() === "baju"; }
   function isUnlimited(p) { return !p || p.stok === null || p.stok === undefined || p.stok === ""; }
 
-  function hitungBonusItem(kode, qty) {
-    if (!BONUS.bonusQty || !BONUS.minQty || !BONUS.kode) return 0;
-    if (String(kode || "").toUpperCase() === String(BONUS.kode).toUpperCase() && qty >= Number(BONUS.minQty)) {
-      return Number(BONUS.bonusQty) || 0;
+  function activeEventsForKode(kode) {
+    const k = String(kode || "").toUpperCase();
+    const today = todayIsoLocal();
+    return BONUS_EVENTS.filter((ev) => {
+      if (!ev || ev.aktif === false) return false;
+      if (String(ev.kode || "").toUpperCase() !== k) return false;
+      if (ev.mulai && today < ev.mulai) return false;
+      if (ev.selesai && today > ev.selesai) return false;
+      return true;
+    });
+  }
+
+  function hitungPromoItem(kode, qty) {
+    const k = String(kode || "").toUpperCase();
+    let sameBonus = 0;
+    let giftBonus = 0;
+    const giftLabels = [];
+
+    if (BONUS.bonusQty && BONUS.minQty && BONUS.kode) {
+      if (k === String(BONUS.kode).toUpperCase() && qty >= Number(BONUS.minQty)) {
+        sameBonus += Number(BONUS.bonusQty) || 0;
+      }
     }
-    return 0;
+
+    activeEventsForKode(k).forEach((ev) => {
+      const minQ = Number(ev.min_qty) || 1;
+      const bQ = Number(ev.bonus_qty) || 0;
+      if (bQ <= 0 || qty < minQ) return;
+      const hKode = String(ev.hadiah_kode || "").toUpperCase();
+      if (!hKode || hKode === k) {
+        sameBonus += bQ;
+        if (ev.label) giftLabels.push(ev.label);
+      } else {
+        giftBonus += bQ;
+        const hNama = ev.hadiah_nama || hKode;
+        giftLabels.push("+" + bQ + " " + hNama);
+      }
+    });
+
+    return {
+      sameBonus,
+      giftBonus,
+      totalBonus: sameBonus + giftBonus,
+      giftText: giftLabels.join(", ")
+    };
+  }
+
+  function hitungBonusItem(kode, qty) {
+    return hitungPromoItem(kode, qty).totalBonus;
   }
 
   $("judulApp").textContent = C.NAMA_APP || "Official Batik BMKG";
@@ -87,6 +154,13 @@
       const promo = (String(p.kode || "").toUpperCase() === String(BONUS.kode || "").toUpperCase() && BONUS.minQty > 0)
         ? '<div class="p-size">Beli ≥' + BONUS.minQty + ' bonus +' + BONUS.bonusQty + '</div>'
         : "";
+      const evChips = activeEventsForKode(p.kode).map((ev) => {
+        const range = (ev.mulai && ev.selesai)
+          ? (" · " + formatTglShort(ev.mulai) + "–" + formatTglShort(ev.selesai))
+          : "";
+        return '<div class="p-size" style="background:var(--warn-soft);color:var(--warn)">🎁 ' +
+          esc(ev.label || ("Bonus " + (ev.bonus_qty || 1))) + esc(range) + '</div>';
+      }).join("");
 
       const body = document.createElement("div");
       body.className = "p-body";
@@ -94,7 +168,7 @@
         '<div class="p-kode">' + esc(p.kode || "") + '</div>' +
         '<div class="p-nama">' + esc(p.nama || "") + '</div>' +
         (isBaju(p) ? '<div class="p-size">Baju &middot; ukuran ' + esc(UKURAN_BAJU.join(" / ")) + '</div>' : '') +
-        promo +
+        promo + evChips +
         '<div class="p-desk">' + esc(p.deskripsi || "") + '</div>' +
         '<div class="p-foot">' +
           '<div class="p-harga">' + rp(p.harga) + ' <small>/ ' + esc(p.unit || "pcs") + '</small></div>' +
@@ -495,14 +569,16 @@
       const satuan = p ? Number(p.harga) || 0 : 0;
       const total = satuan * q;
       const baju = isBaju(p) && sel.value;
-      const bonus = p ? hitungBonusItem(p.kode, q) : 0;
+      const promoInfo = p ? hitungPromoItem(p.kode, q) : { sameBonus: 0, giftBonus: 0, totalBonus: 0, giftText: "" };
       sizeWrap.style.display = baju ? "" : "none";
       if (!p) {
         sub.querySelector(".sub-lbl").textContent = "Pilih produk dulu";
         sub.querySelector(".sub-val").textContent = "Rp 0";
         return;
       }
-      const bonusTxt = bonus > 0 ? " + " + bonus + " GRATIS" : "";
+      const bonusTxt = promoInfo.giftText
+        ? " · 🎁 " + promoInfo.giftText + (promoInfo.sameBonus > 0 ? " + " + promoInfo.sameBonus + " GRATIS" : "")
+        : (promoInfo.sameBonus > 0 ? " + " + promoInfo.sameBonus + " GRATIS" : "");
       sub.querySelector(".sub-lbl").textContent =
         q + " " + (p.unit || "pcs") + (baju ? " (" + sizeSel.value + ")" : "") + " x " + rp(satuan) + bonusTxt;
       sub.querySelector(".sub-val").textContent = rp(total);
@@ -553,7 +629,7 @@
         const p = produkByKode(kode) || {};
         const sizeSel = row.querySelector(".size-wrap select");
         const ukuran = (isBaju(p) && sizeSel) ? sizeSel.value : "";
-        const bonus = hitungBonusItem(kode, qty);
+        const promoInfo = hitungPromoItem(kode, qty);
         items.push({
           kode: kode,
           nama: p.nama || kode,
@@ -561,7 +637,9 @@
           unit: p.unit || "pcs",
           ukuran: ukuran,
           qty: qty,
-          bonus: bonus
+          bonus: promoInfo.totalBonus,
+          sameBonus: promoInfo.sameBonus,
+          giftText: promoInfo.giftText
         });
       }
     });
@@ -596,7 +674,9 @@
       } else {
         sumBox.innerHTML = items.map((it) => {
           const uk = it.ukuran ? " · Ukuran " + esc(it.ukuran) : "";
-          const bn = it.bonus ? " (+" + it.bonus + " bonus)" : "";
+          const bn = it.giftText
+            ? " (🎁 " + esc(it.giftText) + ")"
+            : (it.bonus ? " (+" + it.bonus + " bonus)" : "");
           return '<div class="sum-item">' +
             '<div><div class="si-name">' + esc(it.nama) + '</div>' +
             '<div class="si-meta">' + it.qty + ' ' + esc(it.unit || "pcs") + uk + bn + ' × ' + rp(it.harga) + '</div></div>' +
@@ -765,9 +845,10 @@
       for (const it of items) {
         const p = produkByKode(it.kode);
         if (p && !isUnlimited(p)) {
-          const butuh = it.qty + (it.bonus || 0);
+          const sameB = it.sameBonus !== undefined ? it.sameBonus : (it.bonus || 0);
+          const butuh = it.qty + sameB;
           if (butuh > Number(p.stok)) {
-            return "Stok " + p.nama + " tersisa " + p.stok + " pcs (dibutuhkan " + butuh + " pcs" + (it.bonus ? " termasuk bonus" : "") + ").";
+            return "Stok " + p.nama + " tersisa " + p.stok + " pcs (dibutuhkan " + butuh + " pcs" + (sameB ? " termasuk bonus " + sameB + " pcs" : "") + ").";
           }
         }
       }
@@ -846,7 +927,9 @@
 
     const itemLines = (snap.items || []).map((i) => {
       const uk = i.ukuran ? " (" + esc(i.ukuran) + ")" : "";
-      const bn = i.bonus ? " <span style='color:var(--emerald);font-weight:700'>(+" + i.bonus + " bonus gratis)</span>" : "";
+      const bn = i.giftText
+        ? " <span style='color:var(--emerald);font-weight:700'>(🎁 " + esc(i.giftText) + ")</span>"
+        : (i.bonus ? " <span style='color:var(--emerald);font-weight:700'>(+" + i.bonus + " bonus gratis)</span>" : "");
       return "<div>• " + esc(i.nama) + uk + " — <b>" + i.qty + " " + esc(i.unit || "pcs") + "</b>" + bn + "</div>";
     }).join("");
 
@@ -1112,7 +1195,9 @@
 
     const detailLines = items.map((i) => {
       const uk = i.ukuran ? " (Ukuran " + i.ukuran + ")" : "";
-      const bn = i.bonus ? " (+" + i.bonus + " bonus gratis)" : "";
+      const bn = i.giftText
+        ? " (bonus: " + i.giftText + ")"
+        : (i.bonus ? " (+" + i.bonus + " bonus gratis)" : "");
       const sub = rp((Number(i.harga) || 0) * (Number(i.qty) || 0));
       return "• " + i.nama + uk + " — " + i.qty + " " + (i.unit || "pcs") + bn + " (" + sub + ")";
     }).join("\n");
@@ -1213,6 +1298,15 @@
       if (out.bonus_kode) BONUS.kode = out.bonus_kode;
       if (out.bonus_min_qty) BONUS.minQty = Number(out.bonus_min_qty) || 10;
       if (out.bonus_qty !== undefined) BONUS.bonusQty = Number(out.bonus_qty) || 0;
+      if (out.bonus_events_json !== undefined && out.bonus_events_json !== null && out.bonus_events_json !== "") {
+        try {
+          const parsedEv = JSON.parse(out.bonus_events_json);
+          if (Array.isArray(parsedEv)) {
+            BONUS_EVENTS = parsedEv;
+            try { localStorage.setItem(EVENT_KEY, out.bonus_events_json); } catch (err) {}
+          }
+        } catch (err) {}
+      }
       if (out.slider_json !== undefined && out.slider_json !== null && out.slider_json !== "") {
         try {
           const parsed = JSON.parse(out.slider_json);
@@ -1235,6 +1329,7 @@
     renderKatalog();
     renderHeroSlider();
     initCarousel();
+    refreshSemuaBaris();
   }
 
   async function muatBannerFotosPublik() {

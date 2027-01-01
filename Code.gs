@@ -155,7 +155,8 @@ function defaultSettings_() {
     bonus_min_qty: 10,
     bonus_qty: 1,
     bank_info: "",
-    slider_json: ""
+    slider_json: "",
+    bonus_events_json: ""
   };
 }
 
@@ -210,7 +211,8 @@ function aksiGetSettings_(isAdmin) {
     bonus_min_qty: Number(s.bonus_min_qty) || 10,
     bonus_qty: Number(s.bonus_qty) || 1,
     bank_info: String(s.bank_info || ""),
-    slider_json: String(s.slider_json || "")
+    slider_json: String(s.slider_json || ""),
+    bonus_events_json: String(s.bonus_events_json || "")
   };
   // Hanya admin yang menerima link_sheet (jangan buka URL spreadsheet ke pembeli)
   if (isAdmin) {
@@ -650,6 +652,8 @@ function aksiPesanan_(data) {
     var bonusKode = String(settings.bonus_kode || "BATIK BMKG-3M").trim().toUpperCase();
     var bonusMinQty = Number(settings.bonus_min_qty) || 10;
     var bonusQtyRule = Number(settings.bonus_qty) || 1;
+    var todayStr = Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd");
+    var bonusEvents = parseBonusEvents_(settings.bonus_events_json);
 
     // Peta produk & harga otoritatif dari sheet ProdukStok
     var produkList = bacaProdukList_(false);
@@ -663,6 +667,7 @@ function aksiPesanan_(data) {
     var subtotal = 0;
     var detail = [];
     var ringkasArr = [];
+    var extraBonusRows = [];
 
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
@@ -677,10 +682,46 @@ function aksiPesanan_(data) {
       var ukuranIt = String(it.ukuran || "").trim().toUpperCase();
       var unitIt = String(it.unit || "pcs");
 
-      // Promo bonus otomatis (mis. beli >= 10 pcs BATIK BMKG-3M -> +1 gratis flat)
+      // Promo bonus global (mis. beli >= 10 pcs BATIK BMKG-3M -> +1 gratis flat)
       var bonusIt = 0;
       if (bonusQtyRule > 0 && bonusMinQty > 0 && kodeKey === bonusKode && q >= bonusMinQty) {
         bonusIt = bonusQtyRule;
+      }
+
+      // Event promo bonus per produk berdasarkan tanggal (Asia/Jakarta)
+      var giftTags = [];
+      for (var ei = 0; ei < bonusEvents.length; ei++) {
+        var ev = bonusEvents[ei];
+        if (!ev || ev.aktif === false) continue;
+        if (String(ev.kode || "").trim().toUpperCase() !== kodeKey) continue;
+        if (ev.mulai && todayStr < String(ev.mulai)) continue;
+        if (ev.selesai && todayStr > String(ev.selesai)) continue;
+        var evMin = Number(ev.min_qty) || 1;
+        var evQty = Number(ev.bonus_qty) || 0;
+        if (evQty <= 0 || q < evMin) continue;
+
+        var hKode = String(ev.hadiah_kode || "").trim().toUpperCase();
+        var hNama = String(ev.hadiah_nama || "").trim();
+        if (!hKode || hKode === kodeKey) {
+          bonusIt += evQty;
+          if (ev.label) giftTags.push(String(ev.label));
+        } else {
+          totalBonus += evQty;
+          var hMaster = produkMap[hKode] || null;
+          var tagNama = hNama || (hMaster ? hMaster.nama : hKode);
+          giftTags.push("+" + evQty + " bonus " + tagNama);
+          if (hMaster) {
+            extraBonusRows.push({
+              kode: hMaster.kode,
+              nama: hMaster.nama,
+              ukuran: "",
+              qty: 0,
+              bonus: evQty,
+              harga: Number(hMaster.harga) || 0,
+              subtotal: 0
+            });
+          }
+        }
       }
 
       // Cek kecukupan stok fisik (jika Stok Awal diisi di sheet)
@@ -711,8 +752,13 @@ function aksiPesanan_(data) {
         namaIt +
         (ukuranIt ? " " + ukuranIt : "") +
         " " + q + " " + unitIt +
-        (bonusIt ? " (+" + bonusIt + " bonus)" : "")
+        (bonusIt ? " (+" + bonusIt + " bonus)" : "") +
+        (giftTags.length ? " [" + giftTags.join(", ") + "]" : "")
       );
+    }
+
+    for (var eb = 0; eb < extraBonusRows.length; eb++) {
+      detail.push(extraBonusRows[eb]);
     }
 
     if (totalPcs <= 0) return json_({ ok: false, error: "Jumlah pcs minimal 1." });
@@ -995,6 +1041,16 @@ function sinkronStatusDetail_(nomor, statusBaru) {
 /* =========================================================
    HELPERS
    ========================================================= */
+function parseBonusEvents_(raw) {
+  if (!raw) return [];
+  try {
+    var arr = JSON.parse(String(raw));
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 function getSheet_(nama, header) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(nama);

@@ -775,6 +775,12 @@
 
     const body = document.createElement("div");
     body.className = "prd-body";
+    const evsForProd = bonusEventsState.filter((ev) => ev && ev.aktif !== false && String(ev.kode || "").toUpperCase() === String(p.kode || "").toUpperCase());
+    const evHtml = evsForProd.map((ev) => {
+      const stEv = statusEventPromo(ev);
+      if (stEv.cls === "end") return "";
+      return '<div class="prd-ev-chip">🎁 ' + esc(ev.label || formatHadiahEvent(ev)) + ' · ' + esc(formatRangeSingkat(ev.mulai, ev.selesai)) + '</div>';
+    }).join("");
     body.innerHTML =
       '<div class="prd-kode">' + esc(p.kode || "") + '</div>' +
       '<div class="prd-nama">' + esc(p.nama || p.kode) + '</div>' +
@@ -783,7 +789,7 @@
         '<div><div class="m-lbl">Awal</div><div class="m-val">' + (isUnlim ? "—" : numOr0(p.stok_awal)) + '</div></div>' +
         '<div><div class="m-lbl">Terjual</div><div class="m-val">' + numOr0(p.terjual) + '</div></div>' +
         '<div><div class="m-lbl">Bonus</div><div class="m-val">' + numOr0(p.bonus) + '</div></div>' +
-      '</div>';
+      '</div>' + evHtml;
 
     const foot = document.createElement("div");
     foot.className = "prd-foot";
@@ -861,6 +867,12 @@
     btnEditStok.title = "Tambah stok masuk atau koreksi stok awal";
     btnEditStok.onclick = () => bukaStokModal(p.kode);
 
+    const btnPromo = document.createElement("button");
+    btnPromo.type = "button"; btnPromo.className = "btn btn-ghost btn-sm";
+    btnPromo.textContent = "Promo";
+    btnPromo.title = "Atur event promo bonus berjangka untuk produk ini";
+    btnPromo.onclick = () => bukaEventModal(null, p.kode);
+
     const btnDelProd = document.createElement("button");
     btnDelProd.type = "button"; btnDelProd.className = "btn btn-err btn-sm";
     btnDelProd.textContent = "Hapus Produk";
@@ -878,7 +890,7 @@
       }
     };
 
-    foot.append(input, btnUp, btnEditInfo, btnEditStok, btnDel, btnDelProd);
+    foot.append(input, btnUp, btnEditInfo, btnEditStok, btnPromo, btnDel, btnDelProd);
     card.append(media, body, foot);
     grid.appendChild(card);
   }
@@ -891,14 +903,27 @@
 
     let produk = [];
     try {
-      const out = await api({ aksi: "getProduk" });
-      produk = out.produk || [];
+      const [prodOut, setOut] = await Promise.all([
+        api({ aksi: "getProduk" }),
+        api({ aksi: "getSettingsAdmin" }).catch(() => ({}))
+      ]);
+      produk = prodOut.produk || [];
       stokCache = produk.slice();
+      if (setOut && setOut.bonus_events_json !== undefined && setOut.bonus_events_json !== "") {
+        try {
+          const parsedEv = JSON.parse(setOut.bonus_events_json);
+          if (Array.isArray(parsedEv)) {
+            bonusEventsState = parsedEv;
+            localStorage.setItem(EVENT_KEY, setOut.bonus_events_json);
+          }
+        } catch (err) {}
+      }
       setConnStatus(true, "Terhubung");
     } catch (e) {
       $("fotoMsg").textContent = "Gagal memuat dari Google Sheet (" + (e.message || e) + "). Menampilkan fallback config.js.";
       produk = Array.isArray(C.PRODUK) ? C.PRODUK.map((p) => Object.assign({}, p)) : [];
     }
+    renderEventList();
 
     if (!produk.length) {
       box.innerHTML = '<div class="empty">Belum ada produk.</div>';
@@ -1673,6 +1698,291 @@
   };
   $("btnReloadSet").onclick = muatPengaturan;
 
+  /* ---------- EVENT PROMO & BONUS PER PRODUK ---------- */
+  const EVENT_KEY = "batik_bonus_events";
+  let bonusEventsState = [];
+  let editingEventId = null;
+  try {
+    const rawEv = localStorage.getItem(EVENT_KEY);
+    if (rawEv) {
+      const arrEv = JSON.parse(rawEv);
+      if (Array.isArray(arrEv)) bonusEventsState = arrEv;
+    }
+  } catch (e) {}
+
+  function todayIsoLocal() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  function formatTglSingkat(iso) {
+    if (!iso || String(iso).length < 10) return "";
+    const parts = String(iso).slice(0, 10).split("-");
+    const bulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const bi = parseInt(parts[1], 10) - 1;
+    return parseInt(parts[2], 10) + " " + (bulan[bi] || parts[1]) + " " + parts[0];
+  }
+
+  function formatRangeSingkat(mulai, selesai) {
+    if (mulai && selesai) return formatTglSingkat(mulai) + " – " + formatTglSingkat(selesai);
+    if (mulai) return "Mulai " + formatTglSingkat(mulai);
+    if (selesai) return "s.d. " + formatTglSingkat(selesai);
+    return "Tanpa batas tanggal";
+  }
+
+  function statusEventPromo(ev) {
+    if (!ev || ev.aktif === false) return { cls: "off", txt: "Nonaktif" };
+    const t = todayIsoLocal();
+    if (ev.mulai && t < ev.mulai) return { cls: "soon", txt: "Terjadwal" };
+    if (ev.selesai && t > ev.selesai) return { cls: "end", txt: "Berakhir" };
+    return { cls: "live", txt: "Aktif Hari Ini" };
+  }
+
+  function formatHadiahEvent(ev) {
+    const qty = Number(ev.bonus_qty) || 1;
+    if (ev.hadiah_nama) return "Bonus " + qty + " " + ev.hadiah_nama;
+    if (ev.hadiah_kode && ev.hadiah_kode !== ev.kode) return "Bonus " + qty + " " + ev.hadiah_kode;
+    return "Bonus +" + qty + " pcs";
+  }
+
+  function daftarProdukEvent() {
+    return stokCache.length ? stokCache : (Array.isArray(C.PRODUK) ? C.PRODUK : []);
+  }
+
+  function namaProdukByKode(kode) {
+    const list = daftarProdukEvent();
+    const k = String(kode || "").toUpperCase();
+    const found = list.find((x) => String(x.kode || "").toUpperCase() === k);
+    return found ? (found.nama || found.kode) : kode;
+  }
+
+  async function persistEventsNow(msgOk) {
+    const jsonStr = JSON.stringify(bonusEventsState);
+    localStorage.setItem(EVENT_KEY, jsonStr);
+    if (cekKonfigurasi()) {
+      if ($("eventMsg")) $("eventMsg").textContent = "Tersimpan lokal (hubungkan Google Sheet agar aktif untuk semua pembeli).";
+      return;
+    }
+    await api({ aksi: "saveSettings", pengaturan: { bonus_events_json: jsonStr } });
+    if ($("eventMsg")) $("eventMsg").textContent = msgOk || "✓ Event promo tersimpan di Google Sheet.";
+  }
+
+  function renderEventList() {
+    const box = $("eventList");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!bonusEventsState.length) {
+      box.innerHTML = '<div class="mut" style="padding:12px;background:#f7faf8;border-radius:14px;text-align:center">Belum ada event promo berjangka. Klik <b>+ Tambah Event Promo</b> atau tombol <b>Promo</b> di kartu produk.</div>';
+      return;
+    }
+
+    bonusEventsState.forEach((ev, idx) => {
+      const st = statusEventPromo(ev);
+      const item = document.createElement("div");
+      item.className = "ev-item";
+
+      const left = document.createElement("div");
+      left.className = "ev-left";
+      left.innerHTML =
+        '<div class="ev-title"><span>' + esc(namaProdukByKode(ev.kode)) + '</span><span class="ev-st ' + st.cls + '">' + st.txt + '</span></div>' +
+        '<div class="ev-meta">' +
+          '🎁 <b>' + esc(ev.label || formatHadiahEvent(ev)) + '</b> · Min. beli <b>' + (Number(ev.min_qty) || 1) + ' pcs</b> · Periode: <b>' + esc(formatRangeSingkat(ev.mulai, ev.selesai)) + '</b>' +
+        '</div>';
+
+      const acts = document.createElement("div");
+      acts.className = "ev-acts";
+
+      const bTog = document.createElement("button");
+      bTog.type = "button"; bTog.className = "btn btn-ghost btn-sm";
+      bTog.textContent = ev.aktif !== false ? "Matikan" : "Aktifkan";
+      bTog.onclick = async () => {
+        ev.aktif = (ev.aktif === false);
+        renderEventList();
+        try {
+          await persistEventsNow("✓ Status event promo diperbarui.");
+          renderFotoProduk();
+        } catch (e) { toast(e.message || "Gagal update event", "bad"); }
+      };
+
+      const bEdit = document.createElement("button");
+      bEdit.type = "button"; bEdit.className = "btn btn-ghost btn-sm";
+      bEdit.textContent = "Edit";
+      bEdit.onclick = () => bukaEventModal(ev.id, ev.kode);
+
+      const bDel = document.createElement("button");
+      bDel.type = "button"; bDel.className = "btn btn-err btn-sm";
+      bDel.textContent = "Hapus";
+      bDel.onclick = async () => {
+        if (!confirm("Hapus event promo ini secara permanen?")) return;
+        bonusEventsState.splice(idx, 1);
+        renderEventList();
+        try {
+          await persistEventsNow("✓ Event promo dihapus dari Google Sheet.");
+          toast("Event promo dihapus ✓", "good");
+          renderFotoProduk();
+        } catch (e) { toast(e.message || "Gagal hapus event", "bad"); }
+      };
+
+      acts.append(bTog, bEdit, bDel);
+      item.append(left, acts);
+      box.appendChild(item);
+    });
+  }
+
+  function isiOpsiEventModal(kodeDefault) {
+    const list = daftarProdukEvent();
+    const selProd = $("evProduk");
+    const selHad = $("evHadiahMode");
+    if (selProd) {
+      selProd.innerHTML = "";
+      list.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.kode; o.textContent = p.nama + " (" + p.kode + ")";
+        selProd.appendChild(o);
+      });
+      if (kodeDefault && list.some((p) => p.kode === kodeDefault)) selProd.value = kodeDefault;
+    }
+    if (selHad) {
+      selHad.innerHTML = "";
+      const oSame = document.createElement("option");
+      oSame.value = "__SAME__"; oSame.textContent = "Sama dengan produk utama";
+      selHad.appendChild(oSame);
+      list.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.kode; o.textContent = "Produk: " + p.nama;
+        selHad.appendChild(o);
+      });
+      const oCustom = document.createElement("option");
+      oCustom.value = "__CUSTOM__"; oCustom.textContent = "Hadiah lain (tulis manual)";
+      selHad.appendChild(oCustom);
+    }
+  }
+
+  function syncHadiahCustomUI() {
+    const selHad = $("evHadiahMode");
+    const wrap = $("evHadiahCustomWrap");
+    if (selHad && wrap) wrap.style.display = selHad.value === "__CUSTOM__" ? "block" : "none";
+  }
+
+  function bukaEventModal(eventId, kodeDefault) {
+    const m = $("eventModal");
+    if (!m) return;
+    isiOpsiEventModal(kodeDefault);
+    editingEventId = eventId || null;
+    const ev = eventId ? bonusEventsState.find((x) => x.id === eventId) : null;
+    $("evModalTitle").textContent = ev ? "Edit Event Promo Bonus" : "Tambah Event Promo Bonus";
+
+    if (ev) {
+      if (ev.kode) $("evProduk").value = ev.kode;
+      $("evMulai").value = ev.mulai || "";
+      $("evSelesai").value = ev.selesai || "";
+      $("evMinQty").value = Number(ev.min_qty) || 1;
+      $("evBonusQty").value = Number(ev.bonus_qty) || 1;
+      if (ev.hadiah_kode && ev.hadiah_kode !== ev.kode) {
+        $("evHadiahMode").value = ev.hadiah_kode;
+        $("evHadiahCustom").value = "";
+      } else if (ev.hadiah_nama && (!ev.hadiah_kode || ev.hadiah_kode === "__CUSTOM__")) {
+        $("evHadiahMode").value = "__CUSTOM__";
+        $("evHadiahCustom").value = ev.hadiah_nama;
+      } else {
+        $("evHadiahMode").value = "__SAME__";
+        $("evHadiahCustom").value = "";
+      }
+      $("evLabel").value = ev.label || "";
+      $("evAktif").checked = ev.aktif !== false;
+    } else {
+      if (kodeDefault) $("evProduk").value = kodeDefault;
+      $("evMulai").value = todayIsoLocal();
+      $("evSelesai").value = "";
+      $("evMinQty").value = "1";
+      $("evBonusQty").value = "1";
+      $("evHadiahMode").value = "PIN DWP";
+      if ($("evHadiahMode").value !== "PIN DWP") $("evHadiahMode").value = "__SAME__";
+      $("evHadiahCustom").value = "";
+      $("evLabel").value = "";
+      $("evAktif").checked = true;
+    }
+    syncHadiahCustomUI();
+    m.classList.add("on");
+  }
+
+  if ($("btnAddEvent")) $("btnAddEvent").onclick = () => bukaEventModal(null, "");
+  if ($("evClose")) $("evClose").onclick = () => $("eventModal").classList.remove("on");
+  if ($("evCancel")) $("evCancel").onclick = () => $("eventModal").classList.remove("on");
+  if ($("eventModal")) $("eventModal").onclick = (e) => { if (e.target.id === "eventModal") $("eventModal").classList.remove("on"); };
+  if ($("evHadiahMode")) $("evHadiahMode").onchange = syncHadiahCustomUI;
+
+  if ($("evSave")) $("evSave").onclick = async () => {
+    const kode = $("evProduk").value;
+    const mulai = $("evMulai").value;
+    const selesai = $("evSelesai").value;
+    const minQty = Math.max(1, parseInt($("evMinQty").value, 10) || 1);
+    const bonusQty = Math.max(1, parseInt($("evBonusQty").value, 10) || 1);
+    const mode = $("evHadiahMode").value;
+    const customNama = $("evHadiahCustom").value.trim();
+    const aktif = !!$("evAktif").checked;
+
+    if (!kode) { toast("Pilih produk utama dulu", "bad"); return; }
+    if (mulai && selesai && mulai > selesai) { toast("Tanggal mulai tidak boleh lewat tanggal selesai", "bad"); return; }
+    if (mode === "__CUSTOM__" && !customNama) { toast("Isi nama hadiah manual", "bad"); return; }
+
+    let hadiahKode = "";
+    let hadiahNama = "";
+    if (mode === "__SAME__") {
+      hadiahKode = kode;
+      hadiahNama = "";
+    } else if (mode === "__CUSTOM__") {
+      hadiahKode = "__CUSTOM__";
+      hadiahNama = customNama;
+    } else {
+      hadiahKode = mode;
+      hadiahNama = namaProdukByKode(mode);
+    }
+
+    let label = $("evLabel").value.trim();
+    if (!label) {
+      label = hadiahNama
+        ? ("Bonus " + bonusQty + " " + hadiahNama)
+        : ("Bonus +" + bonusQty + " pcs gratis");
+    }
+
+    const obj = {
+      id: editingEventId || ("EV-" + Date.now().toString(36).toUpperCase()),
+      aktif,
+      kode,
+      mulai,
+      selesai,
+      min_qty: minQty,
+      bonus_qty: bonusQty,
+      hadiah_kode: hadiahKode,
+      hadiah_nama: hadiahNama,
+      label
+    };
+
+    const btn = $("evSave");
+    btn.disabled = true; btn.textContent = "Menyimpan…";
+    try {
+      if (editingEventId) {
+        const idx = bonusEventsState.findIndex((x) => x.id === editingEventId);
+        if (idx >= 0) bonusEventsState[idx] = obj;
+        else bonusEventsState.push(obj);
+      } else {
+        bonusEventsState.push(obj);
+      }
+      await persistEventsNow("✓ Event promo tersimpan di Google Sheet.");
+      $("eventModal").classList.remove("on");
+      toast("Event promo tersimpan ✓", "good");
+      renderEventList();
+      renderFotoProduk();
+    } catch (e) {
+      toast(e.message || "Gagal simpan event promo", "bad");
+    } finally {
+      btn.disabled = false; btn.textContent = "Simpan Event";
+    }
+  };
+
   /* ---------- MODAL EDIT INFO PRODUK (NAMA, HARGA, TIPE) ---------- */
   function bukaProdModal(p) {
     if (!$("prodModal")) return;
@@ -2249,9 +2559,8 @@
     const pop = $("newOrderPopup");
     if (pop) { pop.classList.remove("on"); pop.classList.remove("show-anim"); }
     localStorage.removeItem(TOKEN_KEY);
-    $("appView").classList.remove("on");
-    $("tokenInput").value = "";
-    $("lockView").style.display = "grid";
+    // Otomatis arahkan kembali ke halaman pemesanan
+    window.location.href = "index.html#pesan";
   };
 
   /* ---------- init ---------- */
