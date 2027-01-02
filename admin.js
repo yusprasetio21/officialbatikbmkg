@@ -2427,8 +2427,12 @@
   }
 
   function buildInvoiceUrl(no) {
-    const base = window.location.origin + window.location.pathname.replace(/admin\.html$/i, "");
-    return base + "invoice.html?no=" + encodeURIComponent(String(no || "").trim().toUpperCase());
+    const cleanNo = String(no || "").trim().toUpperCase();
+    try {
+      return new URL("invoice.html?no=" + encodeURIComponent(cleanNo), window.location.href).href;
+    } catch (e) {
+      return window.location.origin + "/invoice.html?no=" + encodeURIComponent(cleanNo);
+    }
   }
 
   function saveAdminInvMeta(r) {

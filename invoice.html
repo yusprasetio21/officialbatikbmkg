@@ -437,7 +437,12 @@
     totRows.push('<div class="tot-row grand"><span>Total Bayar</span><span>' + rp(p.total) + '</span></div>');
     $("invTotals").innerHTML = totRows.join("");
 
-    const trackUrl = window.location.origin + window.location.pathname.replace(/invoice\.html$/i, "") + "index.html";
+    let trackUrl = "index.html";
+    try {
+      trackUrl = new URL("index.html", window.location.href).href;
+    } catch (e) {
+      trackUrl = window.location.origin + "/index.html";
+    }
     const waAdmin = (settings && settings.wa_admin) ? String(settings.wa_admin).replace(/[^0-9]/g, "") : "";
     $("invTrackHint").innerHTML = "Cek status &amp; resi: <span>" + esc(trackUrl) + "</span>" + (waAdmin ? " · WA Admin: " + esc(waAdmin) : "");
 
@@ -485,7 +490,17 @@
     loadInvoice(no);
   };
 
-  $("btnPrint").onclick = () => window.print();
+  $("btnPrint").onclick = () => {
+    try {
+      if (typeof window.print === "function") {
+        window.print();
+      } else {
+        toast("Gunakan menu browser → Cetak / Simpan sebagai PDF");
+      }
+    } catch (e) {
+      toast("Gunakan menu browser → Cetak / Simpan sebagai PDF");
+    }
+  };
   $("btnCopyLink").onclick = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
