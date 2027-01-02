@@ -674,6 +674,7 @@
       saveAdminInvMeta(r);
       $("btnModalInvoice").href = buildInvoiceUrl(r.no);
     }
+    syncModalBuyerWa();
 
     const mb = $("mBukti");
     if (r.bukti) {
@@ -714,6 +715,8 @@
   }
   $("mClose").onclick = () => { $("modal").classList.remove("on"); aktif = null; };
   $("modal").onclick = (e) => { if (e.target.id === "modal") { $("modal").classList.remove("on"); aktif = null; } };
+  if ($("mResi")) $("mResi").addEventListener("input", syncModalBuyerWa);
+  if ($("mKurir")) $("mKurir").addEventListener("input", syncModalBuyerWa);
 
   async function simpanUpdate(status) {
     if (!aktif) return;
@@ -2426,6 +2429,63 @@
     if ($("manualModal")) $("manualModal").classList.remove("on");
   }
 
+  function normalisasiWaBuyer(raw) {
+    let wa = String(raw || "").replace(/[^0-9]/g, "");
+    if (!wa) return "";
+    if (wa.startsWith("0")) wa = "62" + wa.slice(1);
+    else if (wa.startsWith("8")) wa = "62" + wa;
+    if (wa.length < 9) return "";
+    return wa;
+  }
+
+  function buildBuyerWaUrl(order) {
+    if (!order || !order.no) return "";
+    const wa = normalisasiWaBuyer(order.hp);
+    if (!wa) return "";
+    const invUrl = buildInvoiceUrl(order.no);
+    const lines = [
+      "Halo " + (order.nama || "Pelanggan") + ", terima kasih sudah memesan di Official Batik BMKG 🙏",
+      "",
+      "No. Pesanan: *" + order.no + "*"
+    ];
+    if (order.channel) lines.push("Channel: " + order.channel);
+    const detailTxt = order.detail || order.ukuran || "";
+    if (detailTxt) {
+      lines.push("Pesanan: " + detailTxt + (order.bonus ? " (Total bonus: +" + order.bonus + " pcs)" : ""));
+    }
+    lines.push("Total Bayar: *" + rp(order.total) + "*");
+    if (order.status) lines.push("Status: *" + order.status + "*");
+    if (order.resi) {
+      lines.push("Resi: *" + order.resi + "*" + (order.kurir ? " (" + order.kurir + ")" : ""));
+    }
+    lines.push("", "Lihat & cetak invoice resmi (PDF):", invUrl);
+    return "https://wa.me/" + wa + "?text=" + encodeURIComponent(lines.join("\n"));
+  }
+
+  function syncModalBuyerWa() {
+    const btn = $("btnModalWa");
+    if (!btn) return;
+    if (!aktif) { btn.style.display = "none"; return; }
+    const url = buildBuyerWaUrl({
+      no: aktif.no,
+      nama: aktif.nama,
+      hp: aktif.hp,
+      channel: aktif.channel,
+      detail: aktif.detail || aktif.ukuran,
+      bonus: Number(aktif.bonus) || 0,
+      total: aktif.total,
+      status: aktif.status,
+      resi: ($("mResi") ? $("mResi").value.trim() : "") || aktif.resi || "",
+      kurir: ($("mKurir") ? $("mKurir").value.trim() : "") || aktif.kurir || ""
+    });
+    if (url) {
+      btn.href = url;
+      btn.style.display = "inline-flex";
+    } else {
+      btn.style.display = "none";
+    }
+  }
+
   function buildInvoiceUrl(no) {
     const cleanNo = String(no || "").trim().toUpperCase();
     try {
@@ -2494,20 +2554,9 @@
 
     const waBtn = $("btnInvWa");
     if (waBtn) {
-      let wa = String(r.hp || "").replace(/[^0-9]/g, "");
-      if (wa.startsWith("0")) wa = "62" + wa.slice(1);
-      if (wa) {
-        const msg = [
-          "Halo " + (r.nama || "Pelanggan") + ", berikut invoice resmi pesanan Anda di Official Batik BMKG:",
-          "",
-          "No. Pesanan: *" + r.no + "*",
-          "Total Bayar: *" + rp(r.total) + "*",
-          "Status: *" + r.status + "*",
-          "",
-          "Lihat & cetak invoice (PDF):",
-          invUrl
-        ].join("\n");
-        waBtn.href = "https://wa.me/" + wa + "?text=" + encodeURIComponent(msg);
+      const waUrl = buildBuyerWaUrl(r);
+      if (waUrl) {
+        waBtn.href = waUrl;
         waBtn.style.display = "inline-flex";
       } else {
         waBtn.style.display = "none";
@@ -2605,23 +2654,16 @@
   };
 
   function buildManualWaUrl(hpRaw, out, nama) {
-    let wa = String(hpRaw || "").replace(/[^0-9]/g, "");
-    if (!wa) return "";
-    if (wa.startsWith("0")) wa = "62" + wa.slice(1);
-    const invUrl = buildInvoiceUrl(out.no_pesanan);
-    const lines = [
-      "Halo " + nama + ", terima kasih sudah memesan di Official Batik BMKG 🙏",
-      "",
-      "No. Pesanan: *" + out.no_pesanan + "*",
-      "Channel: " + out.channel,
-      "Pesanan: " + out.detail + (out.total_bonus ? " (Total bonus: +" + out.total_bonus + " pcs)" : ""),
-      "Total Bayar: *" + rp(out.total) + "*",
-      "Status: *" + out.status + "*",
-      "",
-      "Lihat & cetak invoice resmi (PDF):",
-      invUrl
-    ];
-    return "https://wa.me/" + wa + "?text=" + encodeURIComponent(lines.join("\n"));
+    return buildBuyerWaUrl({
+      no: out.no_pesanan,
+      nama: nama,
+      hp: hpRaw,
+      channel: out.channel,
+      detail: out.detail,
+      bonus: out.total_bonus || 0,
+      total: out.total,
+      status: out.status
+    });
   }
 
   async function simpanManualOrder() {

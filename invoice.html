@@ -164,6 +164,7 @@
   </form>
   <div class="tb-acts">
     <button class="btn btn-ghost" id="btnCopyLink" type="button" style="display:none">Salin Link</button>
+    <a class="btn btn-ok" id="btnWaBuyer" href="#" target="_blank" rel="noopener" style="display:none">Kirim ke WA Pembeli</a>
     <button class="btn btn-primary" id="btnPrint" type="button" style="display:none">Cetak / PDF</button>
   </div>
 </div>
@@ -352,6 +353,16 @@
     const hasSheet = id === "invSheet";
     $("btnPrint").style.display = hasSheet ? "inline-flex" : "none";
     $("btnCopyLink").style.display = hasSheet ? "inline-flex" : "none";
+    if (!hasSheet && $("btnWaBuyer")) $("btnWaBuyer").style.display = "none";
+  }
+
+  function normalisasiWaBuyer(raw) {
+    let wa = String(raw || "").replace(/[^0-9]/g, "");
+    if (!wa) return "";
+    if (wa.startsWith("0")) wa = "62" + wa.slice(1);
+    else if (wa.startsWith("8")) wa = "62" + wa;
+    if (wa.length < 9) return "";
+    return wa;
   }
 
   function renderInvoice(p, settings, adminMeta) {
@@ -445,6 +456,26 @@
     }
     const waAdmin = (settings && settings.wa_admin) ? String(settings.wa_admin).replace(/[^0-9]/g, "") : "";
     $("invTrackHint").innerHTML = "Cek status &amp; resi: <span>" + esc(trackUrl) + "</span>" + (waAdmin ? " · WA Admin: " + esc(waAdmin) : "");
+
+    const waBtn = $("btnWaBuyer");
+    if (waBtn) {
+      const buyerWa = normalisasiWaBuyer(adminMeta && adminMeta.hp);
+      if (buyerWa) {
+        const lines = [
+          "Halo " + (p.nama || "Pelanggan") + ", berikut invoice resmi pesanan Anda di Official Batik BMKG 🙏",
+          "",
+          "No. Pesanan: *" + p.no + "*",
+          "Total Bayar: *" + rp(p.total) + "*",
+          "Status: *" + p.status + "*"
+        ];
+        if (p.resi) lines.push("Resi: *" + p.resi + "*" + (p.kurir ? " (" + p.kurir + ")" : ""));
+        lines.push("", "Lihat & cetak invoice resmi (PDF):", window.location.href);
+        waBtn.href = "https://wa.me/" + buyerWa + "?text=" + encodeURIComponent(lines.join("\n"));
+        waBtn.style.display = "inline-flex";
+      } else {
+        waBtn.style.display = "none";
+      }
+    }
 
     showOnly("invSheet");
   }
