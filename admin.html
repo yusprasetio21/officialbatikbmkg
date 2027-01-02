@@ -465,6 +465,48 @@
     background:#f4f6f4;font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--ink);
   }
 
+  /* ---------- HALAMAN INVOICE (ADMIN) ---------- */
+  .inv-layout{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+  @media(max-width:1080px){.inv-layout{grid-template-columns:1fr}}
+  .inv-list{display:flex;flex-direction:column;gap:7px;max-height:66vh;overflow:auto;padding-right:2px}
+  .inv-row{
+    width:100%;text-align:left;border:1.5px solid var(--line-soft);background:#f8faf9;
+    border-radius:14px;padding:11px 13px;cursor:pointer;transition:.15s;font-family:var(--font-ui);
+    display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  }
+  .inv-row:hover{background:#f0f5f2;border-color:var(--line)}
+  .inv-row.active{background:var(--brand-soft);border-color:var(--brand)}
+  .inv-row .ir-no{font-family:var(--font-mono);font-size:11.5px;font-weight:700;color:var(--ink)}
+  .inv-row .ir-nama{font-size:13px;font-weight:600;color:var(--ink);margin-top:2px}
+  .inv-row .ir-sub{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .inv-row .ir-tot{font-weight:700;font-size:12.5px;white-space:nowrap;color:var(--ink);font-variant-numeric:tabular-nums}
+  .inv-preview-card{padding:24px}
+  .inv-pv-paper{
+    background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 26px;
+    position:relative;overflow:hidden;
+  }
+  .inv-pv-paper::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:5px;
+    background:linear-gradient(90deg,#1a5f7d 0%,#0e8c54 60%,#2eb377 100%);
+  }
+  .inv-pv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .inv-pv-brand{display:flex;align-items:center;gap:11px}
+  .inv-pv-brand img{width:46px;height:46px;border-radius:11px;object-fit:contain;background:#f7f9f8;padding:4px;border:1px solid var(--line-soft)}
+  .inv-pv-brand h3{font-size:16px;font-weight:800;margin:0;color:var(--ink)}
+  .inv-pv-brand .mut{font-size:11.5px}
+  .inv-pv-meta{text-align:right}
+  .inv-pv-title{font-family:var(--font-head);font-size:19px;font-weight:800;letter-spacing:.05em}
+  .inv-pv-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+  @media(max-width:600px){.inv-pv-grid{grid-template-columns:1fr}.inv-pv-meta{text-align:left}}
+  .inv-pv-box{background:#f7f9f8;border-radius:12px;padding:10px 12px;font-size:12px}
+  .inv-pv-box .lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:4px}
+  .inv-pv-tot{margin-top:12px;padding:10px 14px;border-radius:12px;background:#141918;color:#fff;display:flex;justify-content:space-between;align-items:center;font-family:var(--font-head);font-weight:800;font-size:15px}
+  .inv-stamp{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-top:5px}
+  .inv-stamp.paid{background:var(--emerald-soft);color:var(--emerald)}
+  .inv-stamp.wait{background:var(--warn-soft);color:var(--warn)}
+  .inv-stamp.ship{background:var(--brand-soft);color:var(--brand-d)}
+  .inv-stamp.cancel{background:var(--err-soft);color:var(--err)}
+
   /* ---------- BANNER & SLIDER EDITOR (FULL PREVIEW + STYLE CONTROLS) ---------- */
   .sl-item{
     border-radius:20px;padding:16px;background:#f6f8f6;margin-bottom:14px;
@@ -690,6 +732,10 @@
       <button class="nav-item" id="tabBanner" type="button" data-label="Banner & Hits">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/><path d="m7 12 3-3 3 3 4-4"/></svg>
         <span>Banner &amp; Hits</span>
+      </button>
+      <button class="nav-item" id="tabInvoice" type="button" data-label="Invoice">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>Invoice</span>
       </button>
       <button class="nav-item" id="tabSheet" type="button" data-label="Google Sheet">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
@@ -949,6 +995,56 @@
       </div>
     </section>
 
+    <!-- ========== VIEW 2c: INVOICE & CETAK ========== -->
+    <section id="viewInvoice" style="display:none">
+      <div class="inv-layout">
+        <div class="card" style="margin-bottom:0;padding:18px">
+          <div class="card-head" style="margin-bottom:10px">
+            <h2>Daftar Invoice</h2>
+            <span class="mut num" id="invCount">0</span>
+          </div>
+          <input id="invSearch" placeholder="Cari no. pesanan, nama, HP, kota…" style="width:100%;border-radius:999px;margin-bottom:8px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">
+            <select id="invFilterStatus" style="width:100%;padding:7px 10px;font-size:12px">
+              <option value="">Semua status</option>
+              <option value="lunas">Lunas / Aktif</option>
+              <option value="Menunggu Pembayaran">Menunggu Bayar</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Batal">Batal</option>
+            </select>
+            <select id="invFilterChannel" style="width:100%;padding:7px 10px;font-size:12px">
+              <option value="">Semua channel</option>
+              <option>Web</option>
+              <option>WhatsApp</option>
+              <option>Toko DWP</option>
+              <option>Event HUT DWP</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+          <div class="inv-list" id="invList">
+            <div class="mut" style="text-align:center;padding:24px">Memuat daftar pesanan…</div>
+          </div>
+        </div>
+
+        <div class="card inv-preview-card" style="margin-bottom:0">
+          <div class="card-head" style="margin-bottom:12px">
+            <div>
+              <h2>Preview Invoice</h2>
+              <div class="hint" id="invPvHint" style="margin-top:2px">Pilih pesanan di sebelah kiri untuk melihat &amp; mencetak invoice berlogo DWP BMKG</div>
+            </div>
+            <div class="row-actions" id="invPvActs" style="margin-top:0;display:none">
+              <button class="btn btn-ghost btn-sm" id="btnInvCopyLink" type="button">Salin Link</button>
+              <a class="btn btn-ok btn-sm" id="btnInvWa" href="#" target="_blank" rel="noopener" style="display:none">Kirim ke WA</a>
+              <a class="btn btn-primary btn-sm" id="btnInvOpenPrint" href="#" target="_blank" rel="noopener">Cetak / PDF ↗</a>
+            </div>
+          </div>
+          <div id="invPreviewBody">
+            <div class="empty" style="padding:44px 20px;background:#f7f9f8;border-radius:16px">Belum ada pesanan yang dipilih.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ========== VIEW 3: EMBED GOOGLE SHEET ========== -->
     <section id="viewSheet" style="display:none">
       <div class="card" style="padding:18px">
@@ -1060,6 +1156,7 @@
       <button class="btn btn-warn btn-sm" id="btnPack" type="button">Proses (Dipacking)</button>
       <button class="btn btn-ok btn-sm" id="btnShip" type="button">Tandai Dikirim</button>
       <button class="btn btn-primary btn-sm" id="btnDone" type="button">Tandai Selesai</button>
+      <a class="btn btn-ghost btn-sm" id="btnModalInvoice" href="#" target="_blank" rel="noopener">Invoice / Cetak ↗</a>
       <button class="btn btn-err btn-sm" id="btnCancel" type="button">Batalkan</button>
     </div>
     <p class="hint" style="margin-top:10px">Status otomatis disinkronkan ke tab <b>Pesanan</b> &amp; <b>TransaksiDetail</b> (jika dibatalkan, stok otomatis kembali).</p>
@@ -1296,6 +1393,7 @@
       <div class="mut" id="mmOkMeta" style="font-size:12.5px;margin-bottom:14px"></div>
       <div class="row-actions" style="justify-content:center;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" id="mmCopyNo" type="button">Salin No. Pesanan</button>
+        <a class="btn btn-ghost btn-sm" id="mmInvoiceBtn" href="#" target="_blank" rel="noopener">Invoice / Cetak ↗</a>
         <a class="btn btn-ok btn-sm" id="mmWaLink" href="#" target="_blank" rel="noopener" style="display:none">Kirim Nota ke WA</a>
         <button class="btn btn-warn btn-sm" id="mmAddAnother" type="button">+ Input Lagi</button>
         <button class="btn btn-primary btn-sm" id="mmDone" type="button">Tutup</button>

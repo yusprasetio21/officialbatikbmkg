@@ -948,6 +948,15 @@
       "<b>Bukti Bayar</b><span>" + (adaBukti ? "<span style='color:var(--emerald);font-weight:700'>✓ Sudah diupload</span>" : "<span style='color:var(--warn);font-weight:700'>Belum diupload</span>") + "</span>";
 
     const waBtn = $("omWa");
+    const invBtn = $("omInvoice");
+    if (invBtn) {
+      if (snap.no) {
+        invBtn.href = "invoice.html?no=" + encodeURIComponent(snap.no);
+        invBtn.style.display = "inline-flex";
+      } else {
+        invBtn.style.display = "none";
+      }
+    }
     const waUrl = waLinkAdmin(snap.no, snap.total, snap.totalBonus || 0, snap);
     if (waUrl) {
       waBtn.href = waUrl;
@@ -1275,7 +1284,8 @@
           '<b>Status</b><span>' + esc(p.status) + '</span>' +
         '</div>' +
         (p.resi ? '<div class="tresi">No. Resi: <code>' + esc(p.resi) + '</code>' + (p.kurir ? ' · ' + esc(p.kurir) : '') + '</div>' : '') +
-        '<div style="margin-top:10px">' + stepsHtml + '</div>';
+        '<div style="margin-top:10px">' + stepsHtml + '</div>' +
+        '<div style="margin-top:12px"><a class="btn btn-ghost btn-sm" href="invoice.html?no=' + encodeURIComponent(p.no) + '" target="_blank" rel="noopener" style="display:inline-flex;text-decoration:none">Lihat / Cetak Invoice ↗</a></div>';
       $("trackInfo").style.display = "block";
     } catch (ex) {
       $("trackErr").textContent = ex.message || "Gagal melacak.";

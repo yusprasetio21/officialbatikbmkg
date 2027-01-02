@@ -670,6 +670,10 @@
     $("mResi").value = r.resi || "";
     $("mKurir").value = r.kurir || "";
     $("mKet").value = r.ket || "";
+    if ($("btnModalInvoice")) {
+      saveAdminInvMeta(r);
+      $("btnModalInvoice").href = buildInvoiceUrl(r.no);
+    }
 
     const mb = $("mBukti");
     if (r.bukti) {
@@ -1457,6 +1461,7 @@
     dash:   { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
     foto:   { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
     banner: { title: "Banner & Produk Hits", sub: "Atur slider utama di halaman pemesan" },
+    invoice:{ title: "Invoice & Cetak Nota", sub: "Cari pesanan & cetak atau kirim invoice resmi berlogo DWP BMKG" },
     sheet:  { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
     set:    { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
   };
@@ -1471,12 +1476,14 @@
     $("viewDash").style.display = v === "dash" ? "" : "none";
     $("viewFoto").style.display = v === "foto" ? "" : "none";
     if ($("viewBanner")) $("viewBanner").style.display = v === "banner" ? "" : "none";
+    if ($("viewInvoice")) $("viewInvoice").style.display = v === "invoice" ? "" : "none";
     $("viewSheet").style.display = v === "sheet" ? "" : "none";
     $("viewSettings").style.display = v === "set" ? "" : "none";
 
     $("tabDash").classList.toggle("active", v === "dash");
     $("tabFoto").classList.toggle("active", v === "foto");
     if ($("tabBanner")) $("tabBanner").classList.toggle("active", v === "banner");
+    if ($("tabInvoice")) $("tabInvoice").classList.toggle("active", v === "invoice");
     $("tabSheet").classList.toggle("active", v === "sheet");
     $("tabSet").classList.toggle("active", v === "set");
 
@@ -1544,6 +1551,7 @@
   $("tabDash").onclick = () => { showView("dash"); load(); };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };
   if ($("tabBanner")) $("tabBanner").onclick = () => { showView("banner"); muatBannerEditor(); };
+  if ($("tabInvoice")) $("tabInvoice").onclick = () => { showView("invoice"); renderInvoiceList(); };
   $("tabSheet").onclick = () => { showView("sheet"); renderSheetEmbed(false); };
   $("tabSet").onclick = () => { showView("set"); muatPengaturan(); };
   $("btnBannerSet").onclick = () => { showView("set"); muatPengaturan(); };
@@ -2418,11 +2426,185 @@
     if ($("manualModal")) $("manualModal").classList.remove("on");
   }
 
+  function buildInvoiceUrl(no) {
+    const base = window.location.origin + window.location.pathname.replace(/admin\.html$/i, "");
+    return base + "invoice.html?no=" + encodeURIComponent(String(no || "").trim().toUpperCase());
+  }
+
+  function saveAdminInvMeta(r) {
+    if (!r || !r.no) return;
+    try {
+      sessionStorage.setItem("batik_inv_meta_" + String(r.no).trim().toUpperCase(), JSON.stringify({
+        hp: r.hp || "",
+        bank_tf: r.bank_tf || "",
+        nama_tf: r.nama_tf || "",
+        metode: r.metode || "",
+        catatan: r.catatan || ""
+      }));
+    } catch (e) {}
+  }
+
+  let selectedInvNo = "";
+  function invStampClass(status) {
+    const s = String(status || "");
+    if (s === "Batal") return { cls: "cancel", txt: "DIBATALKAN" };
+    if (s.indexOf("Menunggu") === 0) return { cls: "wait", txt: "MENUNGGU PEMBAYARAN" };
+    if (s === "Selesai") return { cls: "paid", txt: "LUNAS · SELESAI" };
+    if (s === "Dikirim") return { cls: "ship", txt: "LUNAS · DIKIRIM" };
+    if (s.indexOf("Packing") >= 0) return { cls: "ship", txt: "LUNAS · DIPROSES" };
+    return { cls: "paid", txt: "LUNAS" };
+  }
+
+  function filteredInvoiceRows() {
+    const q = (($("invSearch") && $("invSearch").value) || "").trim().toLowerCase();
+    const st = ($("invFilterStatus") && $("invFilterStatus").value) || "";
+    const ch = ($("invFilterChannel") && $("invFilterChannel").value) || "";
+    return rows.filter((r) => {
+      if (st === "lunas" && STATUS_LUNAS.indexOf(r.status) < 0) return false;
+      else if (st && st !== "lunas" && r.status !== st) return false;
+      if (ch && r.channel !== ch) return false;
+      if (!q) return true;
+      return (r.no + " " + r.nama + " " + r.hp + " " + r.kota + " " + r.channel + " " + r.detail).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function renderInvoicePreview(r) {
+    const body = $("invPreviewBody");
+    const acts = $("invPvActs");
+    const hint = $("invPvHint");
+    if (!body) return;
+    if (!r) {
+      if (acts) acts.style.display = "none";
+      if (hint) hint.textContent = "Pilih pesanan di sebelah kiri untuk melihat & mencetak invoice berlogo DWP BMKG";
+      body.innerHTML = '<div class="empty" style="padding:44px 20px;background:#f7f9f8;border-radius:16px">Belum ada pesanan yang dipilih.</div>';
+      return;
+    }
+
+    selectedInvNo = r.no;
+    saveAdminInvMeta(r);
+    const invUrl = buildInvoiceUrl(r.no);
+    const st = invStampClass(r.status);
+    if (acts) acts.style.display = "flex";
+    if (hint) hint.textContent = "INV/" + r.no + " · Siap cetak A4/PDF atau kirim link ke pembeli";
+    if ($("btnInvOpenPrint")) $("btnInvOpenPrint").href = invUrl;
+
+    const waBtn = $("btnInvWa");
+    if (waBtn) {
+      let wa = String(r.hp || "").replace(/[^0-9]/g, "");
+      if (wa.startsWith("0")) wa = "62" + wa.slice(1);
+      if (wa) {
+        const msg = [
+          "Halo " + (r.nama || "Pelanggan") + ", berikut invoice resmi pesanan Anda di Official Batik BMKG:",
+          "",
+          "No. Pesanan: *" + r.no + "*",
+          "Total Bayar: *" + rp(r.total) + "*",
+          "Status: *" + r.status + "*",
+          "",
+          "Lihat & cetak invoice (PDF):",
+          invUrl
+        ].join("\n");
+        waBtn.href = "https://wa.me/" + wa + "?text=" + encodeURIComponent(msg);
+        waBtn.style.display = "inline-flex";
+      } else {
+        waBtn.style.display = "none";
+      }
+    }
+
+    body.innerHTML =
+      '<div class="inv-pv-paper">' +
+        '<div class="inv-pv-head">' +
+          '<div class="inv-pv-brand">' +
+            '<img src="assets/logo.png" alt="Logo DWP BMKG">' +
+            '<div><h3>Official Batik BMKG</h3><div class="mut">Dharma Wanita Persatuan BMKG</div></div>' +
+          '</div>' +
+          '<div class="inv-pv-meta">' +
+            '<div class="inv-pv-title">INVOICE</div>' +
+            '<div class="mono" style="font-size:11.5px;font-weight:700;color:var(--brand-d)">INV/' + esc(r.no) + '</div>' +
+            '<div class="mut" style="font-size:11px">' + esc(r.waktu || "-") + '</div>' +
+            '<span class="inv-stamp ' + st.cls + '">' + st.txt + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="inv-pv-grid">' +
+          '<div class="inv-pv-box">' +
+            '<div class="lbl">Ditagihkan Kepada</div>' +
+            '<div style="font-weight:700;font-size:13.5px;color:var(--ink)">' + esc(r.nama) + '</div>' +
+            '<div class="mut">' + esc(r.alamat || r.kota || "-") + '</div>' +
+            (r.hp ? '<div class="mut num">' + esc(r.hp) + '</div>' : '') +
+          '</div>' +
+          '<div class="inv-pv-box">' +
+            '<div class="lbl">Info Transaksi</div>' +
+            '<div>Channel: <b>' + esc(r.channel || "Web") + '</b></div>' +
+            '<div>Status: <b>' + esc(r.status || "-") + '</b></div>' +
+            (r.bank_tf ? '<div>Bayar: <b>' + esc(r.bank_tf) + '</b></div>' : '') +
+            (r.resi ? '<div>Resi: <b class="mono">' + esc(r.resi) + '</b>' + (r.kurir ? ' (' + esc(r.kurir) + ')' : '') + '</div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<table style="margin-top:8px">' +
+          '<thead><tr><th>Produk</th><th style="text-align:center;width:76px">Qty</th><th style="text-align:right;width:100px">Bonus</th></tr></thead>' +
+          '<tbody><tr>' +
+            '<td><b>' + esc(r.detail || r.ukuran || "-") + '</b></td>' +
+            '<td style="text-align:center" class="num"><b>' + (r.pcs || 0) + ' pcs</b></td>' +
+            '<td style="text-align:right" class="num">' + (r.bonus ? '<span class="bns-tag">+' + r.bonus + ' pcs</span>' : '—') + '</td>' +
+          '</tr></tbody>' +
+        '</table>' +
+        (r.kode_unik ? '<div style="text-align:right;font-size:12px;color:var(--mut);margin-top:8px" class="num">Subtotal: ' + rp(r.subtotal) + ' · Kode Unik: ' + rp(r.kode_unik) + '</div>' : '') +
+        '<div class="inv-pv-tot"><span>Total Bayar</span><span class="num">' + rp(r.total) + '</span></div>' +
+      '</div>';
+  }
+
+  function renderInvoiceList() {
+    const box = $("invList");
+    if (!box) return;
+    const list = filteredInvoiceRows();
+    if ($("invCount")) $("invCount").textContent = list.length + " pesanan";
+    if (!list.length) {
+      box.innerHTML = '<div class="mut" style="text-align:center;padding:24px">Tidak ada pesanan yang cocok.</div>';
+      renderInvoicePreview(null);
+      return;
+    }
+    let activeRow = list.find((x) => x.no === selectedInvNo) || list[0];
+    box.innerHTML = "";
+    list.forEach((r) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "inv-row" + (activeRow && r.no === activeRow.no ? " active" : "");
+      btn.innerHTML =
+        '<div style="min-width:0">' +
+          '<div class="ir-no">' + esc(r.no) + '</div>' +
+          '<div class="ir-nama">' + esc(r.nama) + '</div>' +
+          '<div class="ir-sub">' + esc(r.channel || "Web") + ' · ' + esc(r.status) + '</div>' +
+        '</div>' +
+        '<div class="ir-tot">' + rp(r.total) + '</div>';
+      btn.onclick = () => {
+        selectedInvNo = r.no;
+        box.querySelectorAll(".inv-row").forEach((el) => el.classList.remove("active"));
+        btn.classList.add("active");
+        renderInvoicePreview(r);
+      };
+      box.appendChild(btn);
+    });
+    renderInvoicePreview(activeRow);
+  }
+
+  if ($("invSearch")) $("invSearch").oninput = renderInvoiceList;
+  if ($("invFilterStatus")) $("invFilterStatus").onchange = renderInvoiceList;
+  if ($("invFilterChannel")) $("invFilterChannel").onchange = renderInvoiceList;
+  if ($("btnInvCopyLink")) $("btnInvCopyLink").onclick = async () => {
+    if (!selectedInvNo) return;
+    const url = buildInvoiceUrl(selectedInvNo);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Link invoice disalin ✓", "good");
+    } catch (e) {
+      toast("Link: " + url, "");
+    }
+  };
+
   function buildManualWaUrl(hpRaw, out, nama) {
     let wa = String(hpRaw || "").replace(/[^0-9]/g, "");
     if (!wa) return "";
     if (wa.startsWith("0")) wa = "62" + wa.slice(1);
-    const trackingUrl = window.location.origin + window.location.pathname.replace(/admin\.html$/i, "") + "index.html";
+    const invUrl = buildInvoiceUrl(out.no_pesanan);
     const lines = [
       "Halo " + nama + ", terima kasih sudah memesan di Official Batik BMKG 🙏",
       "",
@@ -2432,8 +2614,8 @@
       "Total Bayar: *" + rp(out.total) + "*",
       "Status: *" + out.status + "*",
       "",
-      "Cek status pesanan & resi kapan saja di:",
-      trackingUrl
+      "Lihat & cetak invoice resmi (PDF):",
+      invUrl
     ];
     return "https://wa.me/" + wa + "?text=" + encodeURIComponent(lines.join("\n"));
   }
@@ -2502,6 +2684,15 @@
         (out.total_bonus ? ' <span class="bns-tag">+' + out.total_bonus + ' bonus</span>' : "");
 
       const waUrl = buildManualWaUrl(payload.hp, out, nama);
+      saveAdminInvMeta({
+        no: out.no_pesanan,
+        hp: payload.hp,
+        bank_tf: payload.bank_transfer,
+        nama_tf: payload.nama_transfer,
+        metode: payload.metode_kirim,
+        catatan: payload.catatan
+      });
+      if ($("mmInvoiceBtn")) $("mmInvoiceBtn").href = buildInvoiceUrl(out.no_pesanan);
       const waBtn = $("mmWaLink");
       if (waBtn) {
         if (waUrl) { waBtn.href = waUrl; waBtn.style.display = "inline-flex"; }
@@ -2839,6 +3030,8 @@
         renderTabs();
         render();
         renderDashboard();
+      } else if (activeView === "invoice") {
+        renderInvoiceList();
       }
     } catch (e) {
       // diam saja saat polling background gagal sementara
@@ -2887,6 +3080,7 @@
       renderTabs();
       render();
       renderDashboard();
+      if (activeView === "invoice") renderInvoiceList();
       muatStokDanRiwayat();
     } catch (e) {
       setConnStatus(false, "Gagal terhubung");
@@ -2897,6 +3091,7 @@
   $("btnRefresh").onclick = () => {
     if (activeView === "foto") renderFotoProduk();
     else if (activeView === "banner") muatBannerEditor();
+    else if (activeView === "invoice") load();
     else if (activeView === "sheet") renderSheetEmbed(true);
     else if (activeView === "set") muatPengaturan();
     else load();
