@@ -723,6 +723,10 @@
       <button class="nav-item active" id="tabDash" type="button" data-label="Dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Dashboard</span>
+      </button>
+      <button class="nav-item" id="tabOrders" type="button" data-label="Daftar Pesanan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+        <span>Daftar Pesanan</span>
         <span class="nav-badge" id="navCountOrders">0</span>
       </button>
       <button class="nav-item" id="tabFoto" type="button" data-label="Produk & Foto">
@@ -864,6 +868,9 @@
         </div>
       </div>
 
+      <!-- Slot sementara Daftar Pesanan saat user klik baris Penjualan per Produk / Total Bonus -->
+      <div id="dashDrillSlot" style="display:none;margin-top:16px"></div>
+
       <!-- RINGKASAN STOK & RIWAYAT STOK MASUK -->
       <div class="card" style="margin-top:16px">
         <div class="card-head">
@@ -891,8 +898,11 @@
           </div>
         </div>
       </div>
+    </section>
 
-      <div class="card" id="ordersCard" style="margin-top:16px">
+    <!-- ========== VIEW 1b: DAFTAR PESANAN ========== -->
+    <section id="viewOrders" style="display:none">
+      <div class="card" id="ordersCard" style="margin-top:0">
         <div class="card-head">
           <h2>Daftar Pesanan</h2>
           <div class="row-actions" style="margin-top:0;align-items:center">

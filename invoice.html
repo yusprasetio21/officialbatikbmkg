@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invoice — Official Batik BMKG</title>
+<title>Invoice — Toko Souvenir DWP BMKG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -193,7 +193,7 @@
       <div class="brand">
         <img src="assets/logo.png" alt="Logo DWP BMKG">
         <div>
-          <h1>Official Batik BMKG</h1>
+          <h1>Toko Souvenir DWP BMKG</h1>
           <div class="sub">Dharma Wanita Persatuan BMKG</div>
           <span class="tag">Dokumen Resmi Pemesanan</span>
         </div>
@@ -244,7 +244,7 @@
       </div>
       <div class="sign-box">
         <div class="s-lbl">Hormat kami,</div>
-        <div class="s-name">Admin Official Batik BMKG</div>
+        <div class="s-name">Admin Toko Souvenir DWP BMKG</div>
       </div>
     </footer>
   </article>
@@ -366,7 +366,7 @@
   }
 
   function renderInvoice(p, settings, adminMeta) {
-    document.title = "Invoice " + p.no + " — Official Batik BMKG";
+    document.title = "Invoice " + p.no + " — Toko Souvenir DWP BMKG";
     const st = stampInfo(p.status);
     $("invNo").textContent = "INV/" + p.no;
     $("invDate").textContent = "Tanggal: " + (p.tanggal || "-");
@@ -462,7 +462,7 @@
       const buyerWa = normalisasiWaBuyer(adminMeta && adminMeta.hp);
       if (buyerWa) {
         const lines = [
-          "Halo " + (p.nama || "Pelanggan") + ", berikut invoice resmi pesanan Anda di Official Batik BMKG 🙏",
+          "Halo " + (p.nama || "Pelanggan") + ", berikut invoice resmi pesanan Anda di Toko Souvenir DWP BMKG 🙏",
           "",
           "No. Pesanan: *" + p.no + "*",
           "Total Bayar: *" + rp(p.total) + "*",

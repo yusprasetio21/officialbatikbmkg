@@ -309,6 +309,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "hrow" + (activeProdFilter === k ? " active" : "");
+        btn.dataset.prod = k;
         btn.title = "Klik untuk melihat daftar pembeli " + k;
         btn.innerHTML =
           '<div class="k">' + esc(k) + (b > 0 ? '<span class="bns-tag">+' + b + ' bonus</span>' : '') + '</div>' +
@@ -321,6 +322,8 @@
           if ($("cardBonus")) $("cardBonus").classList.remove("active");
           curPage = 1;
           renderChartActive();
+          placeOrdersCard();
+          renderTabs();
           render();
           if (activeProdFilter && $("ordersCard")) {
             $("ordersCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -337,8 +340,7 @@
 
   function renderChartActive() {
     document.querySelectorAll("#sizeChart .hrow").forEach((el) => {
-      const kEl = el.querySelector(".k");
-      const k = (kEl && kEl.textContent ? kEl.textContent : "").trim();
+      const k = (el.dataset.prod || "").trim();
       el.classList.toggle("active", !!activeProdFilter && k === activeProdFilter);
     });
   }
@@ -1461,13 +1463,36 @@
 
   /* ---------- navigasi sidebar ---------- */
   const VIEW_META = {
-    dash:   { title: "Dashboard & Pesanan", sub: "Ringkasan penjualan, peta pembeli & daftar transaksi" },
+    dash:   { title: "Dashboard", sub: "Ringkasan penjualan, peta pembeli & stok produk" },
+    orders: { title: "Daftar Pesanan", sub: "Kelola semua pesanan masuk, bukti bayar, resi & invoice" },
     foto:   { title: "Produk, Stok & Foto", sub: "Kelola katalog produk, stok fisik & upload foto ke Sheet" },
     banner: { title: "Banner & Produk Hits", sub: "Atur slider utama di halaman pemesan" },
     invoice:{ title: "Invoice & Cetak Nota", sub: "Cari pesanan & cetak atau kirim invoice resmi berlogo DWP BMKG" },
     sheet:  { title: "Data Google Sheet",   sub: "Tampilan spreadsheet langsung di dalam panel admin" },
     set:    { title: "Pengaturan & Koneksi", sub: "Hubungkan URL Web App Apps Script & aturan promo toko" }
   };
+
+  function placeOrdersCard() {
+    const card = $("ordersCard");
+    const slot = $("dashDrillSlot");
+    const viewOrders = $("viewOrders");
+    const clearBtn = $("btnClearProdFilter");
+    if (!card || !slot || !viewOrders) return;
+
+    if (activeView === "orders") {
+      if (card.parentElement !== viewOrders) viewOrders.appendChild(card);
+      slot.style.display = "none";
+      if (clearBtn) clearBtn.textContent = "✕ Tampilkan semua";
+    } else if (activeView === "dash" && (activeProdFilter || activeBonusOnly)) {
+      if (card.parentElement !== slot) slot.appendChild(card);
+      slot.style.display = "";
+      if (clearBtn) clearBtn.textContent = "✕ Tutup daftar";
+    } else {
+      slot.style.display = "none";
+      if (card.parentElement !== viewOrders) viewOrders.appendChild(card);
+      if (clearBtn) clearBtn.textContent = "✕ Tampilkan semua";
+    }
+  }
 
   function closeMobileDrawer() {
     if ($("sidebar")) $("sidebar").classList.remove("open");
@@ -1477,6 +1502,7 @@
   function showView(v) {
     activeView = v;
     $("viewDash").style.display = v === "dash" ? "" : "none";
+    if ($("viewOrders")) $("viewOrders").style.display = v === "orders" ? "" : "none";
     $("viewFoto").style.display = v === "foto" ? "" : "none";
     if ($("viewBanner")) $("viewBanner").style.display = v === "banner" ? "" : "none";
     if ($("viewInvoice")) $("viewInvoice").style.display = v === "invoice" ? "" : "none";
@@ -1484,6 +1510,7 @@
     $("viewSettings").style.display = v === "set" ? "" : "none";
 
     $("tabDash").classList.toggle("active", v === "dash");
+    if ($("tabOrders")) $("tabOrders").classList.toggle("active", v === "orders");
     $("tabFoto").classList.toggle("active", v === "foto");
     if ($("tabBanner")) $("tabBanner").classList.toggle("active", v === "banner");
     if ($("tabInvoice")) $("tabInvoice").classList.toggle("active", v === "invoice");
@@ -1494,6 +1521,7 @@
     $("pageTitle").textContent = meta.title;
     $("pageSub").textContent = meta.sub;
     closeMobileDrawer();
+    placeOrdersCard();
 
     if (v === "dash" && map) setTimeout(() => map.invalidateSize(), 120);
   }
@@ -1551,7 +1579,24 @@
     if (e.key === "Escape" && oc && oc.classList.contains("is-full")) toggleTableFull(false);
   });
 
-  $("tabDash").onclick = () => { showView("dash"); load(); };
+  $("tabDash").onclick = () => {
+    activeProdFilter = "";
+    activeBonusOnly = false;
+    if ($("cardBonus")) $("cardBonus").classList.remove("active");
+    showView("dash");
+    renderChartActive();
+    load();
+  };
+  if ($("tabOrders")) $("tabOrders").onclick = () => {
+    activeProdFilter = "";
+    activeBonusOnly = false;
+    if ($("cardBonus")) $("cardBonus").classList.remove("active");
+    curPage = 1;
+    showView("orders");
+    renderChartActive();
+    renderTabs();
+    render();
+  };
   $("tabFoto").onclick = () => { showView("foto"); renderFotoProduk(); };
   if ($("tabBanner")) $("tabBanner").onclick = () => { showView("banner"); muatBannerEditor(); };
   if ($("tabInvoice")) $("tabInvoice").onclick = () => { showView("invoice"); renderInvoiceList(); };
@@ -2444,7 +2489,7 @@
     if (!wa) return "";
     const invUrl = buildInvoiceUrl(order.no);
     const lines = [
-      "Halo " + (order.nama || "Pelanggan") + ", terima kasih sudah memesan di Official Batik BMKG 🙏",
+      "Halo " + (order.nama || "Pelanggan") + ", terima kasih sudah memesan di Toko Souvenir DWP BMKG 🙏",
       "",
       "No. Pesanan: *" + order.no + "*"
     ];
@@ -2568,7 +2613,7 @@
         '<div class="inv-pv-head">' +
           '<div class="inv-pv-brand">' +
             '<img src="assets/logo.png" alt="Logo DWP BMKG">' +
-            '<div><h3>Official Batik BMKG</h3><div class="mut">Dharma Wanita Persatuan BMKG</div></div>' +
+            '<div><h3>Toko Souvenir DWP BMKG</h3><div class="mut">Dharma Wanita Persatuan BMKG</div></div>' +
           '</div>' +
           '<div class="inv-pv-meta">' +
             '<div class="inv-pv-title">INVOICE</div>' +
@@ -3076,6 +3121,10 @@
         renderTabs();
         render();
         renderDashboard();
+        placeOrdersCard();
+      } else if (activeView === "orders") {
+        renderTabs();
+        render();
       } else if (activeView === "invoice") {
         renderInvoiceList();
       }
@@ -3149,6 +3198,7 @@
     if ($("cardBonus")) $("cardBonus").classList.remove("active");
     curPage = 1;
     renderChartActive();
+    placeOrdersCard();
     render();
   };
   if ($("cardBonus")) $("cardBonus").onclick = () => {
@@ -3157,6 +3207,8 @@
     $("cardBonus").classList.toggle("active", activeBonusOnly);
     curPage = 1;
     renderChartActive();
+    placeOrdersCard();
+    renderTabs();
     render();
     if (activeBonusOnly && $("ordersCard")) {
       $("ordersCard").scrollIntoView({ behavior: "smooth", block: "start" });
