@@ -80,6 +80,9 @@
     padding:2px 8px;border-radius:var(--r-pill);background:#f0f3f1;color:var(--ink-2);
   }
   .nav-item.active .nav-badge{background:rgba(255,255,255,.22);color:#fff}
+  .nav-item-accent{color:var(--emerald);font-weight:600}
+  .nav-item-accent:hover{background:var(--emerald-soft);color:var(--emerald)}
+  .nav-item-accent .nav-badge{background:var(--emerald-soft);color:var(--emerald)}
 
   .sb-foot{padding-top:12px;margin-top:8px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:4px}
   .sb-backdrop{display:none;position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(20,25,24,.38);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);z-index:35}
@@ -693,6 +696,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
         <span>Google Sheet</span>
       </button>
+      <button class="nav-item nav-item-accent" id="btnAddManual" type="button" data-label="Pesanan Manual">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Pesanan Manual</span>
+        <span class="nav-badge">+ Baru</span>
+      </button>
 
       <div class="sb-group">Sistem</div>
       <button class="nav-item" id="tabSet" type="button" data-label="Pengaturan">
@@ -845,7 +853,6 @@
           <h2>Daftar Pesanan</h2>
           <div class="row-actions" style="margin-top:0;align-items:center">
             <span class="mut num" id="ordersMeta">0 transaksi</span>
-            <button class="btn btn-primary btn-sm" id="btnAddManual" type="button">+ Pesanan Manual</button>
             <button class="btn btn-ghost btn-sm" id="btnTableFull" type="button" title="Perbesar tabel pesanan layar penuh">⛶ Layar penuh</button>
           </div>
         </div>

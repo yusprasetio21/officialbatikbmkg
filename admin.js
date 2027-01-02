@@ -2408,6 +2408,7 @@
 
   function bukaManualModal() {
     if (!$("manualModal")) return;
+    closeMobileDrawer();
     resetManualForm(false);
     $("manualModal").classList.add("on");
     setTimeout(() => { if ($("mmNama")) $("mmNama").focus(); }, 60);
