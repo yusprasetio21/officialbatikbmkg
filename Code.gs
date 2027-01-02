@@ -134,6 +134,7 @@ function doPost(e) {
     if (aksi === "saveBannerFoto") return aksiSaveBannerFoto_(data);
     if (aksi === "updateStok")     return aksiUpdateStok_(data);
     if (aksi === "getRiwayatStok") return aksiGetRiwayatStok_();
+    if (aksi === "addManualOrder") return aksiAddManualOrder_(data);
 
     return json_({ ok: false, error: "Aksi tidak dikenal: " + aksi });
   } catch (err) {
@@ -459,7 +460,8 @@ function aksiGetRiwayatStok_() {
       stok_masuk: p.stok_masuk,
       terjual: p.terjual,
       bonus: p.bonus,
-      stok: p.stok
+      stok: p.stok,
+      tipe: p.tipe
     };
   });
 
@@ -631,6 +633,170 @@ function setCellImageAman_(range, thumbDataUrl, fallbackText) {
 }
 
 /* =========================================================
+   HELPER PERHITUNGAN ITEM, PROMO BONUS & STOK (SHARED)
+   ========================================================= */
+function hitungItemPesanan_(items, settings, todayStr) {
+  var bonusKode = String(settings.bonus_kode || "BATIK BMKG-3M").trim().toUpperCase();
+  var bonusMinQty = Number(settings.bonus_min_qty) || 10;
+  var bonusQtyRule = Number(settings.bonus_qty) || 1;
+  var bonusEvents = parseBonusEvents_(settings.bonus_events_json);
+
+  // Peta produk & harga otoritatif dari sheet ProdukStok
+  var produkList = bacaProdukList_(false);
+  var produkMap = {};
+  for (var p = 0; p < produkList.length; p++) {
+    produkMap[produkList[p].kode.toUpperCase()] = produkList[p];
+  }
+
+  var totalPcs = 0;
+  var totalBonus = 0;
+  var subtotal = 0;
+  var detail = [];
+  var ringkasArr = [];
+  var extraBonusRows = [];
+  var butuhPerKode = {};
+
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var q = parseInt(it.qty, 10) || 0;
+    if (q <= 0) continue;
+
+    var kodeRaw = String(it.kode || "").trim();
+    var kodeKey = kodeRaw.toUpperCase();
+    var master = produkMap[kodeKey] || null;
+    var namaIt = master ? master.nama : String(it.nama || kodeRaw).trim();
+    var hargaIt = master ? Number(master.harga) || 0 : (Number(it.harga) || 0);
+    var ukuranIt = String(it.ukuran || "").trim().toUpperCase();
+    var unitIt = String(it.unit || "pcs");
+
+    // Promo bonus global (mis. beli >= 10 pcs BATIK BMKG-3M -> +1 gratis flat)
+    var bonusIt = 0;
+    if (bonusQtyRule > 0 && bonusMinQty > 0 && kodeKey === bonusKode && q >= bonusMinQty) {
+      bonusIt = bonusQtyRule;
+    }
+
+    // Event promo bonus per produk berdasarkan tanggal (Asia/Jakarta)
+    var giftTags = [];
+    for (var ei = 0; ei < bonusEvents.length; ei++) {
+      var ev = bonusEvents[ei];
+      if (!ev || ev.aktif === false) continue;
+      if (String(ev.kode || "").trim().toUpperCase() !== kodeKey) continue;
+      if (ev.mulai && todayStr < String(ev.mulai)) continue;
+      if (ev.selesai && todayStr > String(ev.selesai)) continue;
+      var evMin = Number(ev.min_qty) || 1;
+      var evQty = Number(ev.bonus_qty) || 0;
+      if (evQty <= 0 || q < evMin) continue;
+
+      var hKode = String(ev.hadiah_kode || "").trim().toUpperCase();
+      var hNama = String(ev.hadiah_nama || "").trim();
+      if (!hKode || hKode === kodeKey) {
+        bonusIt += evQty;
+        if (ev.label) giftTags.push(String(ev.label));
+      } else {
+        totalBonus += evQty;
+        var hMaster = produkMap[hKode] || null;
+        var tagNama = hNama || (hMaster ? hMaster.nama : hKode);
+        giftTags.push("+" + evQty + " bonus " + tagNama);
+        if (hMaster) {
+          extraBonusRows.push({
+            kode: hMaster.kode,
+            nama: hMaster.nama,
+            ukuran: "",
+            qty: 0,
+            bonus: evQty,
+            harga: Number(hMaster.harga) || 0,
+            subtotal: 0
+          });
+          butuhPerKode[hKode] = (butuhPerKode[hKode] || 0) + evQty;
+        }
+      }
+    }
+
+    // Akumulasi kebutuhan fisik per kode (aman untuk multi-baris produk sama, mis. Baju S & L)
+    if (master) {
+      butuhPerKode[kodeKey] = (butuhPerKode[kodeKey] || 0) + q + bonusIt;
+    }
+
+    var sub = hargaIt * q;
+    totalPcs += q;
+    totalBonus += bonusIt;
+    subtotal += sub;
+    detail.push({
+      kode: master ? master.kode : kodeRaw,
+      nama: namaIt,
+      ukuran: ukuranIt,
+      qty: q,
+      bonus: bonusIt,
+      harga: hargaIt,
+      subtotal: sub
+    });
+    ringkasArr.push(
+      namaIt +
+      (ukuranIt ? " " + ukuranIt : "") +
+      " " + q + " " + unitIt +
+      (bonusIt ? " (+" + bonusIt + " bonus)" : "") +
+      (giftTags.length ? " [" + giftTags.join(", ") + "]" : "")
+    );
+  }
+
+  for (var eb = 0; eb < extraBonusRows.length; eb++) {
+    detail.push(extraBonusRows[eb]);
+  }
+
+  if (totalPcs <= 0) {
+    return { ok: false, error: "Jumlah pcs minimal 1." };
+  }
+
+  // Validasi kecukupan stok fisik (gabungan multi-baris & hadiah produk)
+  var kodeKeys = Object.keys(butuhPerKode);
+  for (var k = 0; k < kodeKeys.length; k++) {
+    var kk = kodeKeys[k];
+    var mProd = produkMap[kk];
+    if (mProd && mProd.stok !== null && butuhPerKode[kk] > mProd.stok) {
+      return {
+        ok: false,
+        error: "Stok " + mProd.nama + " tidak cukup. Tersisa " + mProd.stok + " pcs (dibutuhkan " + butuhPerKode[kk] + " pcs termasuk bonus)."
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    detail: detail,
+    ringkasArr: ringkasArr,
+    totalPcs: totalPcs,
+    totalBonus: totalBonus,
+    subtotal: subtotal
+  };
+}
+
+function tulisDetailPesanan_(nomor, tglObj, nama, channel, detail, status) {
+  var shD = getSheet_(SHEET_DETAIL, HEADERS_DETAIL);
+  var dr = barisTerakhir_(shD, 1) + 1;
+  for (var j = 0; j < detail.length; j++) {
+    var d = detail[j];
+    var rNow = dr + j;
+    shD.getRange(rNow, 1, 1, HEADERS_DETAIL.length).setValues([[
+      nomor,
+      tglObj,
+      nama,
+      channel,
+      d.kode,
+      "", // F rumus Nama Produk
+      d.qty,
+      d.bonus,
+      "", // I rumus Harga Satuan
+      "", // J rumus Total Bayar
+      status
+    ]]);
+    shD.getRange(rNow, 6).setFormula('=IF(E' + rNow + '="","",IFERROR(INDEX(ProdukStok!$B$2:$B$200,MATCH(E' + rNow + ',ProdukStok!$A$2:$A$200,0)),"' + escFormula_(d.nama) + '"))');
+    shD.getRange(rNow, 9).setFormula('=IF(E' + rNow + '="","",IFERROR(INDEX(ProdukStok!$C$2:$C$200,MATCH(E' + rNow + ',ProdukStok!$A$2:$A$200,0)),' + d.harga + '))');
+    shD.getRange(rNow, 10).setFormula('=IF(E' + rNow + '="","",N(G' + rNow + ')*N(I' + rNow + '))');
+    formatBaris_(shD, rNow);
+  }
+}
+
+/* =========================================================
    AKSI 1: BUAT PESANAN (PEMBELI)
    ========================================================= */
 function aksiPesanan_(data) {
@@ -649,124 +815,14 @@ function aksiPesanan_(data) {
     if (!items.length) return json_({ ok: false, error: "Minimal pilih 1 produk." });
 
     var settings = bacaPengaturan_();
-    var bonusKode = String(settings.bonus_kode || "BATIK BMKG-3M").trim().toUpperCase();
-    var bonusMinQty = Number(settings.bonus_min_qty) || 10;
-    var bonusQtyRule = Number(settings.bonus_qty) || 1;
-    var todayStr = Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd");
-    var bonusEvents = parseBonusEvents_(settings.bonus_events_json);
-
-    // Peta produk & harga otoritatif dari sheet ProdukStok
-    var produkList = bacaProdukList_(false);
-    var produkMap = {};
-    for (var p = 0; p < produkList.length; p++) {
-      produkMap[produkList[p].kode.toUpperCase()] = produkList[p];
-    }
-
-    var totalPcs = 0;
-    var totalBonus = 0;
-    var subtotal = 0;
-    var detail = [];
-    var ringkasArr = [];
-    var extraBonusRows = [];
-
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      var q = parseInt(it.qty, 10) || 0;
-      if (q <= 0) continue;
-
-      var kodeRaw = String(it.kode || "").trim();
-      var kodeKey = kodeRaw.toUpperCase();
-      var master = produkMap[kodeKey] || null;
-      var namaIt = master ? master.nama : String(it.nama || kodeRaw).trim();
-      var hargaIt = master ? Number(master.harga) || 0 : (Number(it.harga) || 0);
-      var ukuranIt = String(it.ukuran || "").trim().toUpperCase();
-      var unitIt = String(it.unit || "pcs");
-
-      // Promo bonus global (mis. beli >= 10 pcs BATIK BMKG-3M -> +1 gratis flat)
-      var bonusIt = 0;
-      if (bonusQtyRule > 0 && bonusMinQty > 0 && kodeKey === bonusKode && q >= bonusMinQty) {
-        bonusIt = bonusQtyRule;
-      }
-
-      // Event promo bonus per produk berdasarkan tanggal (Asia/Jakarta)
-      var giftTags = [];
-      for (var ei = 0; ei < bonusEvents.length; ei++) {
-        var ev = bonusEvents[ei];
-        if (!ev || ev.aktif === false) continue;
-        if (String(ev.kode || "").trim().toUpperCase() !== kodeKey) continue;
-        if (ev.mulai && todayStr < String(ev.mulai)) continue;
-        if (ev.selesai && todayStr > String(ev.selesai)) continue;
-        var evMin = Number(ev.min_qty) || 1;
-        var evQty = Number(ev.bonus_qty) || 0;
-        if (evQty <= 0 || q < evMin) continue;
-
-        var hKode = String(ev.hadiah_kode || "").trim().toUpperCase();
-        var hNama = String(ev.hadiah_nama || "").trim();
-        if (!hKode || hKode === kodeKey) {
-          bonusIt += evQty;
-          if (ev.label) giftTags.push(String(ev.label));
-        } else {
-          totalBonus += evQty;
-          var hMaster = produkMap[hKode] || null;
-          var tagNama = hNama || (hMaster ? hMaster.nama : hKode);
-          giftTags.push("+" + evQty + " bonus " + tagNama);
-          if (hMaster) {
-            extraBonusRows.push({
-              kode: hMaster.kode,
-              nama: hMaster.nama,
-              ukuran: "",
-              qty: 0,
-              bonus: evQty,
-              harga: Number(hMaster.harga) || 0,
-              subtotal: 0
-            });
-          }
-        }
-      }
-
-      // Cek kecukupan stok fisik (jika Stok Awal diisi di sheet)
-      if (master && master.stok !== null) {
-        var butuhFisik = q + bonusIt;
-        if (butuhFisik > master.stok) {
-          return json_({
-            ok: false,
-            error: "Stok " + namaIt + " tidak cukup. Tersisa " + master.stok + " pcs (dibutuhkan " + butuhFisik + " pcs" + (bonusIt ? " termasuk bonus " + bonusIt + " pcs" : "") + ")."
-          });
-        }
-      }
-
-      var sub = hargaIt * q;
-      totalPcs += q;
-      totalBonus += bonusIt;
-      subtotal += sub;
-      detail.push({
-        kode: master ? master.kode : kodeRaw,
-        nama: namaIt,
-        ukuran: ukuranIt,
-        qty: q,
-        bonus: bonusIt,
-        harga: hargaIt,
-        subtotal: sub
-      });
-      ringkasArr.push(
-        namaIt +
-        (ukuranIt ? " " + ukuranIt : "") +
-        " " + q + " " + unitIt +
-        (bonusIt ? " (+" + bonusIt + " bonus)" : "") +
-        (giftTags.length ? " [" + giftTags.join(", ") + "]" : "")
-      );
-    }
-
-    for (var eb = 0; eb < extraBonusRows.length; eb++) {
-      detail.push(extraBonusRows[eb]);
-    }
-
-    if (totalPcs <= 0) return json_({ ok: false, error: "Jumlah pcs minimal 1." });
+    var now = new Date();
+    var todayStr = Utilities.formatDate(now, "Asia/Jakarta", "yyyy-MM-dd");
+    var calc = hitungItemPesanan_(items, settings, todayStr);
+    if (!calc.ok) return json_({ ok: false, error: calc.error });
 
     var sh = getSheet_(SHEET_PESANAN, HEADERS_PESANAN);
     var nr = barisTerakhir_(sh, 1) + 1;
-    var nomor = genNomor_(sh);
-    var now = new Date();
+    var nomor = genNomor_(sh, now);
     var kodeUnik = Number(data.kode_unik) || 0;
     var metode = String(data.metode_kirim || (channel === "Web" ? "Kurir" : "Offline")).trim();
 
@@ -777,10 +833,10 @@ function aksiPesanan_(data) {
       nama,
       "'" + hp, // jaga angka 0 di depan no HP
       alamat,
-      ringkasArr.join(", "),
-      totalPcs,
-      totalBonus,
-      subtotal,
+      calc.ringkasArr.join(", "),
+      calc.totalPcs,
+      calc.totalBonus,
+      calc.subtotal,
       kodeUnik,
       "", // L diisi rumus di bawah
       String(data.nama_transfer || ""),
@@ -799,39 +855,123 @@ function aksiPesanan_(data) {
     sh.getRange(nr, COL.TOTAL).setFormula('=IF(A' + nr + '="","",N(J' + nr + ')+N(K' + nr + '))');
     formatBaris_(sh, nr);
 
-    // Tulis rincian item ke TransaksiDetail (memicu rumus SUMIFS stok di ProdukStok & RekapBulanan!)
-    var shD = getSheet_(SHEET_DETAIL, HEADERS_DETAIL);
-    var dr = barisTerakhir_(shD, 1) + 1;
-    for (var j = 0; j < detail.length; j++) {
-      var d = detail[j];
-      var rNow = dr + j;
-      shD.getRange(rNow, 1, 1, HEADERS_DETAIL.length).setValues([[
-        nomor,
-        now,
-        nama,
-        channel,
-        d.kode,
-        "", // F rumus Nama Produk
-        d.qty,
-        d.bonus,
-        "", // I rumus Harga Satuan
-        "", // J rumus Total Bayar
-        "Menunggu Pembayaran"
-      ]]);
-      shD.getRange(rNow, 6).setFormula('=IF(E' + rNow + '="","",IFERROR(INDEX(ProdukStok!$B$2:$B$200,MATCH(E' + rNow + ',ProdukStok!$A$2:$A$200,0)),"' + escFormula_(d.nama) + '"))');
-      shD.getRange(rNow, 9).setFormula('=IF(E' + rNow + '="","",IFERROR(INDEX(ProdukStok!$C$2:$C$200,MATCH(E' + rNow + ',ProdukStok!$A$2:$A$200,0)),' + d.harga + '))');
-      shD.getRange(rNow, 10).setFormula('=IF(E' + rNow + '="","",N(G' + rNow + ')*N(I' + rNow + '))');
-      formatBaris_(shD, rNow);
-    }
+    tulisDetailPesanan_(nomor, now, nama, channel, calc.detail, "Menunggu Pembayaran");
 
     return json_({
       ok: true,
       no_pesanan: nomor,
-      subtotal: subtotal,
+      subtotal: calc.subtotal,
       kode_unik: kodeUnik,
-      total: subtotal + kodeUnik,
-      total_pcs: totalPcs,
-      total_bonus: totalBonus
+      total: calc.subtotal + kodeUnik,
+      total_pcs: calc.totalPcs,
+      total_bonus: calc.totalBonus
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* =========================================================
+   AKSI 1B: INPUT PESANAN MANUAL (ADMIN — WA / OFFLINE / EVENT)
+   ========================================================= */
+function aksiAddManualOrder_(data) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var ALLOWED_STATUS = {
+      "Menunggu Pembayaran": true,
+      "Bukti Terkirim": true,
+      "Diproses (Packing)": true,
+      "Dikirim": true,
+      "Selesai": true
+    };
+
+    var channel = String(data.channel || "WhatsApp").trim() || "WhatsApp";
+    var nama = String(data.nama || "").trim();
+    var hp = String(data.hp || "").trim().replace(/[^0-9+]/g, "");
+    var alamat = String(data.alamat || "").trim();
+    var items = Array.isArray(data.items) ? data.items : [];
+    var statusReq = String(data.status || "Bukti Terkirim").trim();
+    var status = ALLOWED_STATUS[statusReq] ? statusReq : "Bukti Terkirim";
+
+    if (nama.length < 2) return json_({ ok: false, error: "Nama pemesan wajib diisi." });
+    if (!items.length) return json_({ ok: false, error: "Minimal pilih 1 produk." });
+
+    // Tanggal transaksi (opsional backdate YYYY-MM-DD, default sekarang)
+    var now = new Date();
+    var tglObj = now;
+    var tanggalInput = String(data.tanggal || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tanggalInput)) {
+      var tp = tanggalInput.split("-");
+      tglObj = new Date(Number(tp[0]), Number(tp[1]) - 1, Number(tp[2]), now.getHours(), now.getMinutes(), now.getSeconds());
+    }
+    var tglStr = Utilities.formatDate(tglObj, "Asia/Jakarta", "yyyy-MM-dd");
+
+    var settings = bacaPengaturan_();
+    var calc = hitungItemPesanan_(items, settings, tglStr);
+    if (!calc.ok) return json_({ ok: false, error: calc.error });
+
+    var sh = getSheet_(SHEET_PESANAN, HEADERS_PESANAN);
+    var nr = barisTerakhir_(sh, 1) + 1;
+    var nomor = genNomor_(sh, tglObj);
+    var kodeUnik = Number(data.kode_unik) || 0;
+    var metode = String(data.metode_kirim || (channel === "WhatsApp" ? "Kurir" : "Offline")).trim();
+    var alamatFinal = alamat || (metode.toLowerCase().indexOf("offline") >= 0 || metode.toLowerCase().indexOf("ambil") >= 0 ? "Ambil di tempat (Offline)" : "Offline");
+
+    sh.getRange(nr, 1, 1, HEADERS_PESANAN.length).setValues([[
+      nomor,
+      tglObj,
+      channel,
+      nama,
+      hp ? ("'" + hp) : "",
+      alamatFinal,
+      calc.ringkasArr.join(", "),
+      calc.totalPcs,
+      calc.totalBonus,
+      calc.subtotal,
+      kodeUnik,
+      "", // L diisi rumus di bawah
+      String(data.nama_transfer || "").trim(),
+      String(data.bank_transfer || "").trim(),
+      metode,
+      String(data.catatan || "").trim(),
+      status,
+      "",
+      String(data.resi || "").trim(),
+      String(data.kurir || "").trim(),
+      String(data.ket || "Input manual admin").trim(),
+      "",
+      "",
+      String(data.kota || "").trim()
+    ]]);
+    sh.getRange(nr, COL.TOTAL).setFormula('=IF(A' + nr + '="","",N(J' + nr + ')+N(K' + nr + '))');
+    formatBaris_(sh, nr);
+
+    // Opsional simpan foto bukti transfer ke BuktiBayar + CellImage di kolom R
+    var adaBukti = false;
+    var thumb = String(data.thumb_data || "").trim();
+    var chunks = Array.isArray(data.chunks) ? data.chunks : [];
+    if (thumb || chunks.length) {
+      simpanBuktiKeSheet_(nomor, "bukti", String(data.nama_file || "bukti-manual.jpg").trim(), thumb, chunks);
+      setCellImageAman_(sh.getRange(nr, COL.BUKTI), thumb, "✓ Bukti di tab BuktiBayar");
+      sh.setRowHeight(nr, 64);
+      adaBukti = true;
+    }
+
+    tulisDetailPesanan_(nomor, tglObj, nama, channel, calc.detail, status);
+
+    return json_({
+      ok: true,
+      no_pesanan: nomor,
+      channel: channel,
+      status: status,
+      detail: calc.ringkasArr.join(", "),
+      subtotal: calc.subtotal,
+      kode_unik: kodeUnik,
+      total: calc.subtotal + kodeUnik,
+      total_pcs: calc.totalPcs,
+      total_bonus: calc.totalBonus,
+      ada_bukti: adaBukti
     });
   } finally {
     lock.releaseLock();
@@ -1086,8 +1226,8 @@ function cariBaris_(sh, nomor) {
   return 0;
 }
 
-function genNomor_(sh) {
-  var prefix = "BB-" + Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyyMMdd") + "-";
+function genNomor_(sh, tglObj) {
+  var prefix = "BB-" + Utilities.formatDate(tglObj || new Date(), "Asia/Jakarta", "yyyyMMdd") + "-";
   var last = barisTerakhir_(sh, 1);
   var max = 0;
   if (last >= 2) {
